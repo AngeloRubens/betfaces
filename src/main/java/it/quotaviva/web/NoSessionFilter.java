@@ -12,8 +12,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Catches the application asking for a session before one exists. In development the request fails,
- * which {@link NoSessionGuard} cannot achieve alone: the container may swallow what a listener throws.
+ * Fails any request in which the application asks for a session before one exists, which
+ * {@link NoSessionGuard} cannot achieve alone: a container may swallow what a listener throws.
  */
 @WebFilter("/*")
 public class NoSessionFilter extends HttpFilter {
@@ -33,9 +33,7 @@ public class NoSessionFilter extends HttpFilter {
             public HttpSession getSession(boolean create) {
                 HttpSession session = super.getSession(false);
                 if (session == null && create) {
-                    // Fails the request in development; in production it is only logged.
-                    NoSessionGuard.report(request.getServletContext(), "An HttpSession was requested");
-                    return super.getSession(true);
+                    NoSessionGuard.fail("An HttpSession was requested");
                 }
                 return session;
             }

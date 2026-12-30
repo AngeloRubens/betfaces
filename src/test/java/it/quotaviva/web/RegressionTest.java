@@ -259,32 +259,18 @@ class RegressionTest {
                 (proxy, method, args) -> answer.apply(method.getName(), args)));
     }
 
-    private static jakarta.servlet.ServletContext stage(String stage) {
-        return fake(jakarta.servlet.ServletContext.class, (name, args) -> "getInitParameter".equals(name) ? stage : null);
-    }
-
-    private static void askForASession(String stage) throws Exception {
-        var request = fake(jakarta.servlet.http.HttpServletRequest.class,
-                (name, args) -> "getServletContext".equals(name) ? stage(stage) : null);
-        new NoSessionFilter().doFilter(request, null, (wrapped, response) ->
-                ((jakarta.servlet.http.HttpServletRequest) wrapped).getSession());
-    }
-
-    private static jakarta.servlet.http.HttpSessionEvent sessionIn(String stage) {
-        return new jakarta.servlet.http.HttpSessionEvent(fake(jakarta.servlet.http.HttpSession.class,
-                (name, args) -> "getServletContext".equals(name) ? stage(stage) : null));
+    @Test
+    void askingForASessionFailsTheRequest() {
+        var request = fake(jakarta.servlet.http.HttpServletRequest.class, (name, args) -> null);
+        assertThrows(IllegalStateException.class, () -> new NoSessionFilter().doFilter(request, null,
+                (wrapped, response) -> ((jakarta.servlet.http.HttpServletRequest) wrapped).getSession()));
     }
 
     @Test
-    void aSessionFailsInDevelopment() {
-        assertThrows(IllegalStateException.class, () -> askForASession("Development"));
-        assertThrows(IllegalStateException.class, () -> new NoSessionGuard().sessionCreated(sessionIn(null)));
-    }
-
-    @Test
-    void aSessionIsOnlyReportedInProduction() {
-        assertDoesNotThrow(() -> askForASession("Production"));
-        assertDoesNotThrow(() -> new NoSessionGuard().sessionCreated(sessionIn("Production")));
+    void aCreatedSessionIsAlwaysAnError() {
+        var session = fake(jakarta.servlet.http.HttpSession.class, (name, args) -> null);
+        assertThrows(IllegalStateException.class,
+                () -> new NoSessionGuard().sessionCreated(new jakarta.servlet.http.HttpSessionEvent(session)));
     }
 
     @Test
