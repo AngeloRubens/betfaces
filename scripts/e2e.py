@@ -38,13 +38,16 @@ def slip(page):
     button = re.search(r'<tr[^>]*data-id="([^"]+)"(?:(?!</tr>).)*?data-selection="(\w+)"[^>]*data-odds="(\d+)"',
                        page, re.S)
     assert button, "no odds on the board"
-    submit = re.search(r'<button id="([^"]+)" name="[^"]+"[^>]*>(?:(?!</button>).)*Gioca', form, re.S).group(1)
+    play = re.search(r'<button id="([^"]+)" name="[^"]+"([^>]*)>(?:(?!</button>).)*Gioca', form, re.S)
+    submit = play.group(1)
+    # Ask for exactly what the browser would: the ids in the button's own PrimeFaces.ab call.
+    render = re.search(r'\bu:"([^"]+)"', html.unescape(play.group(2))).group(1)
     stake = next(n for n in fields if n.startswith("stake") and n.endswith("_input"))
     fields.update({
         "key": str(uuid.uuid4()), "matchId": button.group(1), "selection": button.group(2), "odds": button.group(3),
         stake: "10", stake.replace("_input", "_hinput"): "10",
         "jakarta.faces.partial.ajax": "true", "jakarta.faces.source": submit,
-        "jakarta.faces.partial.execute": "@all", "jakarta.faces.partial.render": "messages wallet",
+        "jakarta.faces.partial.execute": "@all", "jakarta.faces.partial.render": render,
         submit: submit,
     })
     return fields
