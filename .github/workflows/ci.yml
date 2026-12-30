@@ -51,7 +51,8 @@ jobs:
           done
       - name: Server logs
         if: failure()
-        run: tail -n 150 .${{ matrix.runtime }}/node-*.log || true
+        run: |
+          grep -hE -A12 'SEVERE|ERROR| E |Exception' .${{ matrix.runtime }}/node-*.log | head -n 150 || true
       - name: PrimeFaces design tokens, for Figma
         if: matrix.runtime == 'glassfish'
         run: |

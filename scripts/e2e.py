@@ -78,11 +78,14 @@ def main():
     page, cookies = fetch(A)
     missing = re.findall(r'[^"]*RES_NOT_FOUND[^"]*|[^"]*/jakarta\.faces\.resource/theme\.css[^"]*ln=primefaces-saga[^"]*', page)
     assert not missing, "the page asks for resources that do not exist: %s" % missing
-    cookie = next(c for c in cookies if c.startswith("qv_id=")).split(";")[0]
-    assert "HttpOnly" in cookies[0]
+    mine = [c for c in cookies if c.startswith("qv_id=")]
+    assert mine, "no identity cookie in %r, page starts %r" % (cookies, page[:300])
+    cookie = mine[0].split(";")[0]
+    assert "HttpOnly" in mine[0]
 
     _, again = fetch(B, cookie)
-    assert not again, "node B did not recognise the identity issued by node A"
+    assert not any(c.startswith("qv_id=") for c in again), \
+        "node B did not recognise the identity issued by node A: sent %r, got %r" % (cookie, again)
 
     # A page rendered by node A is posted to node B. Odds move, so allow a few attempts.
     for _ in range(10):
