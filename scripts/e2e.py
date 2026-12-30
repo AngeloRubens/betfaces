@@ -115,9 +115,11 @@ def main():
     except urllib.error.HTTPError as error:
         assert error.code == 405, error.code
 
-    request = urllib.request.Request(base(A) + PATH, headers={"Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        assert response.headers.get("Content-Encoding") == "gzip", "the page is not compressed"
+    for path in (PATH, PATH + "index.xhtml"):
+        request = urllib.request.Request(base(A) + path, headers={"Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            assert response.headers.get("Content-Encoding") == "gzip", \
+                "%s is not compressed: %s" % (path, dict(response.headers))
 
     try:
         fetch(B, cookie, slip(page), origin="http://evil.example")
