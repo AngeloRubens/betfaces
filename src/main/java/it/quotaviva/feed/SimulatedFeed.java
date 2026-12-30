@@ -75,7 +75,7 @@ public final class SimulatedFeed implements OddsFeed {
     }
 
     private Match snapshot(int slot, long round, long second) {
-        SplittableRandom random = new SplittableRandom(seed ^ (round * 0x9E3779B97F4A7C15L + slot));
+        SplittableRandom random = new SplittableRandom(new SplittableRandom(seed ^ (round * 0x9E3779B97F4A7C15L + slot)).nextLong());
         int homeTeam = random.nextInt(CITIES.length);
         int awayTeam = (homeTeam + 1 + random.nextInt(CITIES.length - 1)) % CITIES.length;
         // Expected goals over a whole match.

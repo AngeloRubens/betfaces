@@ -3,7 +3,6 @@ package it.quotaviva.web;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.faces.application.FacesMessage;
@@ -104,7 +103,8 @@ public class BoardView {
             case PLACED, DUPLICATE -> "Giocata ricevuta";
             case ODDS_CHANGED -> "La quota è cambiata: ricontrolla la schedina";
             case MARKET_CLOSED -> "Mercato chiuso";
-            case INVALID -> "Schedina non valida: punta da 1 a " + BettingService.MAX_STAKE;
+            case INVALID -> parse(selection) == null ? "Scegli prima una quota"
+                    : "Schedina non valida: punta da 1 a " + BettingService.MAX_STAKE;
             case INSUFFICIENT_FUNDS -> "Gettoni insufficienti";
             case TOO_MANY_OPEN -> "Hai troppe giocate aperte";
             case STORE_FULL -> "Demo al completo, riprova più tardi";
@@ -112,11 +112,7 @@ public class BoardView {
         FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(
                 ok ? FacesMessage.SEVERITY_INFO : FacesMessage.SEVERITY_WARN, text, null));
         bets = null;
-    }
-
-    /** A fresh idempotency key for the next slip; the browser sends it back with the bet. */
-    public String getNewKey() {
-        return UUID.randomUUID().toString();
+        org.primefaces.PrimeFaces.current().ajax().addCallbackParam("placed", ok);
     }
 
     private static Selection parse(String value) {

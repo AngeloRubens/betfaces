@@ -12,12 +12,13 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 
 ## Come è fatta
 
-- Vista transient, bean solo `@RequestScoped` e `@ApplicationScoped`, `NoSessionGuard` che fallisce
-  alla prima `HttpSession`.
+- Vista transient, bean solo `@RequestScoped` e `@ApplicationScoped`, `NoSessionFilter` che fa fallire
+  ogni richiesta di una `HttpSession`.
 - Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `QUOTAVIVA_SECRET`.
 - Feed simulato calcolato da seme e orologio: ogni nodo ottiene le stesse partite senza parlarsi.
 - Quote in push da un endpoint Jakarta WebSocket senza identificativi legati al nodo.
-- Schedina nel browser; il server ricontrolla la quota e la ricontrolla dopo 4 secondi di attesa.
+- Schedina nel browser; il server ricontrolla la quota e la ricontrolla dopo 4 secondi di attesa: passa
+  se la quota si è mossa al massimo del 5%.
 - Saldo e giocate dietro l'interfaccia `BetStore`, con operazioni atomiche e chiave di idempotenza.
 
 ## Stile e Figma
@@ -30,7 +31,8 @@ PrimeFaces 17 usa design token (variabili CSS). Quelli del marchio stanno in
 2. Dopo una modifica, riporta il JSON nel repository ed esegui `scripts/tokens.py`: rigenera
    `tokens.css`. La CI fallisce se i due file non corrispondono.
 
-Il configuratore di temi nella pagina cambia preset, schema chiaro/scuro e densità solo nel browser.
+Il configuratore di temi cambia preset, schema e densità per il singolo visitatore: preset e direzione
+viaggiano in cookie, il resto resta nel browser. Lo schema predefinito segue il sistema operativo.
 
 ## Limiti attuali
 
@@ -38,6 +40,12 @@ Il configuratore di temi nella pagina cambia preset, schema chiaro/scuro e densi
   riavvio. Serve un adattatore distribuito (per esempio Redis).
 - Le quote cambiano solo con il minuto di gioco (ogni 4 secondi).
 - Nessuna protezione da bot o abusi.
+
+## Dietro un proxy
+
+Il controllo CSRF accetta `Sec-Fetch-Site: same-origin`; i browser che non lo inviano richiedono che
+il proxy conservi l'header `Host`. Con TLS sul proxy va impostato `X-Forwarded-Proto: https`, così il
+cookie è `Secure`.
 
 ## Eseguire
 

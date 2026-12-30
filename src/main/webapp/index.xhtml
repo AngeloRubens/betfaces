@@ -4,7 +4,6 @@
       xmlns:f="jakarta.faces.core"
       xmlns:h="jakarta.faces.html"
       xmlns:ui="jakarta.faces.facelets"
-      xmlns:a="jakarta.faces.passthrough"
       xmlns:p="primefaces"
       xmlns:pc="jakarta.faces.composite/primefaces" lang="it" data-p-density="compact">
 <f:view transient="true" contentType="text/html">
@@ -21,7 +20,7 @@
         </header>
         <main>
             <section>
-                <table id="board" a:data-socket="#{request.contextPath}/ws/odds">
+                <table id="board" data-socket="#{request.contextPath}/ws/odds">
                     <thead>
                         <tr>
                             <th>Min</th>
@@ -32,14 +31,14 @@
                     </thead>
                     <tbody>
                         <ui:repeat value="#{board.matches}" var="m">
-                            <tr a:data-slot="#{m.slot}" a:data-id="#{m.id}">
+                            <tr data-slot="#{m.slot}" data-id="#{m.id}">
                                 <td class="minute">#{m.finished ? 'Fine' : m.minute}</td>
                                 <td class="teams">#{m.home} - #{m.away}</td>
                                 <td class="score">#{m.homeGoals} - #{m.awayGoals}</td>
                                 <ui:repeat value="#{board.selections}" var="s">
                                     <td>
-                                        <button type="button" class="price p-button p-component p-button-secondary" a:data-selection="#{s}"
-                                                a:data-odds="#{m.odds[s]}"
+                                        <button type="button" class="price p-button p-component p-button-secondary" data-selection="#{s}"
+                                                data-odds="#{m.odds[s]}"
                                                 disabled="#{empty m.odds[s] ? 'disabled' : null}">#{board.price(m.odds[s])}</button>
                                     </td>
                                 </ui:repeat>
@@ -60,7 +59,7 @@
                         <div class="stake">
                             <p:inputNumber id="stake" value="#{board.stake}" minValue="1" maxValue="500"
                                            decimalPlaces="0"/>
-                            <p:commandButton value="Gioca" action="#{board.place}" process="@form"
+                            <p:commandButton value="Gioca" action="#{board.place}" process="@form" oncomplete="if (args.placed) { quotavivaClear(); }"
                                              update="messages :account:wallet"/>
                         </div>
                     </h:form>
@@ -81,9 +80,7 @@
                     <p:poll interval="2" process="@this" update="wallet" global="false"/>
                 </h:form>
                 <!-- PrimeFaces 17 theme settings: kept in the browser, nothing on the server. -->
-                <h:form id="theme" prependId="false">
-                    <pc:themeConfigurator/>
-                </h:form>
+                <pc:themeConfigurator/>
             </aside>
         </main>
         <h:outputScript library="app" name="app.js" target="body"/>

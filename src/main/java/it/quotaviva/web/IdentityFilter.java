@@ -31,7 +31,12 @@ public class IdentityFilter extends HttpFilter {
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
-        if (!"GET".equals(request.getMethod()) && !"HEAD".equals(request.getMethod())
+        boolean safe = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
+        if (safe && request.getParameter("jakarta.faces.ViewState") != null) {
+            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Postbacks must use POST");
+            return;
+        }
+        if (!safe && !"same-origin".equals(request.getHeader("Sec-Fetch-Site"))
                 && !sameOrigin(request.getHeader("Origin"), request.getHeader("Host"))) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Cross-site request rejected");
             return;
@@ -41,7 +46,8 @@ public class IdentityFilter extends HttpFilter {
             String token = services.identity().newToken();
             Cookie cookie = new Cookie(COOKIE, token);
             cookie.setHttpOnly(true);
-            cookie.setSecure(request.isSecure());
+            // Behind a TLS proxy the request itself is plain HTTP.
+            cookie.setSecure(request.isSecure() || "https".equals(request.getHeader("X-Forwarded-Proto")));
             cookie.setPath(request.getContextPath().isEmpty() ? "/" : request.getContextPath());
             cookie.setAttribute("SameSite", "Lax");
             cookie.setMaxAge(60 * 60 * 24 * 30);
@@ -61,7 +67,10 @@ public class IdentityFilter extends HttpFilter {
             return false;
         }
         try {
-            return host.equalsIgnoreCase(URI.create(origin).getRawAuthority());
+            URI uri = URI.create(origin);
+            String port = "https".equals(uri.getScheme()) ? ":443" : ":80";
+            String expected = uri.getRawAuthority();
+            return host.equalsIgnoreCase(expected) || host.equalsIgnoreCase(expected + port);
         }
         catch (IllegalArgumentException e) {
             return false;

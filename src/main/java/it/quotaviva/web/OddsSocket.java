@@ -10,7 +10,7 @@ import jakarta.websocket.server.ServerEndpoint;
 /**
  * Public odds push. The connection carries no node-specific identifier and needs no prior page from
  * this node: any node can accept it, which is why {@code o:socket} is not used here. The data is the
- * same for everybody and the endpoint ignores incoming messages, so there is nothing to authorise.
+ * same for everybody and nothing is read from clients (sending closes the connection), so there is nothing to authorise.
  */
 @ServerEndpoint("/ws/odds")
 public class OddsSocket {
@@ -31,5 +31,6 @@ public class OddsSocket {
     @OnError
     public void error(Session session, Throwable error) {
         broadcaster.remove(session);
+        OddsBroadcaster.close(session, "Connection error");
     }
 }

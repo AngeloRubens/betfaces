@@ -16,13 +16,17 @@ SAFE = re.compile(r"[\w#%.\- ]+")
 
 
 def variable(path):
+    if not all(re.fullmatch(r"[\w-]+", name) for name in path):
+        raise ValueError("unsupported token name: %r" % (path,))
     return "--p-" + "-".join(path)
 
 
 def css_value(value):
     if isinstance(value, dict) and "unit" in value:
-        value = "%g%s" % (value["value"], value["unit"])
+        value = "%.12g%s" % (value["value"], value["unit"])
     elif isinstance(value, dict) and "hex" in value:
+        if value.get("alpha", 1) != 1:
+            raise ValueError("alpha is not supported: %r" % value)
         value = value["hex"]
     value = str(value)
     alias = re.fullmatch(r"\{([\w.\-]+)\}", value)

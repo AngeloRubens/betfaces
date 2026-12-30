@@ -34,10 +34,14 @@ jobs:
           version=$(sed -n 's:.*<mojarra.version>\(.*\)</mojarra.version>.*:\1:p' pom.xml)
           for log in .glassfish/node-*.log; do
             grep -q "Mojarra $version" "$log" || { echo "$log: Mojarra $version not loaded"; grep -i mojarra "$log"; exit 1; }
-            ! grep -q "An HttpSession was created" "$log"
+            # A negated grep would not stop bash -e.
+            if grep -qE "An HttpSession was (created|requested)" "$log"; then echo "$log: a session"; exit 1; fi
           done
-      - name: Screenshot
-        run: google-chrome --headless --no-sandbox --window-size=1400,1000 --virtual-time-budget=8000 --screenshot=board.png http://localhost:8080/
+      - name: Play the page in a real browser
+        run: |
+          python3 -m venv target/venv
+          target/venv/bin/pip install -q selenium
+          target/venv/bin/python -I scripts/browser.py
       - name: Server logs
         if: failure()
         run: tail -n 150 .glassfish/node-*.log || true

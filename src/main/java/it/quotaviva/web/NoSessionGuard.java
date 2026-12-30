@@ -7,14 +7,12 @@ import jakarta.servlet.annotation.WebListener;
 import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionListener;
 
-/** An HttpSession would pin a user to a node, so creating one is a bug worth failing on. */
+/** Logs sessions created behind the back of {@link NoSessionFilter}, for instance by the container. */
 @WebListener
 public class NoSessionGuard implements HttpSessionListener {
 
     @Override
     public void sessionCreated(HttpSessionEvent event) {
-        IllegalStateException violation = new IllegalStateException("An HttpSession was created");
-        Logger.getLogger(NoSessionGuard.class.getName()).log(Level.SEVERE, violation.getMessage(), violation);
-        throw violation;
+        Logger.getLogger(NoSessionGuard.class.getName()).log(Level.SEVERE, "An HttpSession was created", new Throwable());
     }
 }

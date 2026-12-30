@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end checks against two running nodes. Standard library only."""
-import base64, html, json, os, re, socket, sys, urllib.error, urllib.parse, urllib.request, uuid
+import base64, html, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 
 A, B = ("localhost", 8080), ("localhost", 9080)
 PATH = "/"  # GlassFish Embedded deploys a single application at the root
@@ -35,7 +35,7 @@ def slip(page):
             fields[name.group(1)] = html.unescape(value.group(1)) if value else ""
     state = fields["jakarta.faces.ViewState"]
     assert state == "stateless", "the view is not transient: %s" % state
-    button = re.search(r'<tr[^>]*data-id="([^"]+)"(?:(?!</tr>).)*?data-selection="(\w+)"[^>]*data-odds="(\d+)"',
+    button = re.search(r'<tr[^>]* data-id="([^"]+)"(?:(?!</tr>).)*?data-selection="(\w+)"[^>]* data-odds="(\d+)"',
                        page, re.S)
     assert button, "no odds on the board"
     play = re.search(r'<button id="([^"]+)" name="[^"]+"([^>]*)>(?:(?!</button>).)*Gioca', form, re.S)
@@ -93,6 +93,28 @@ def main():
     else:
         sys.exit("no bet was accepted by node B:\n" + reply[:3000])
     assert "990 gettoni" in reply, reply[:3000]
+
+    # The bet must not stay pending, and prices must usually survive the live delay.
+    outcomes = []
+    for _ in range(8):
+        page, fresh = fetch(A)
+        player = next(c for c in fresh if c.startswith("qv_id=")).split(";")[0]
+        if "Giocata ricevuta" in fetch(B, player, slip(page))[0]:
+            time.sleep(5)
+            wallet = fetch(B, player)[0].split("Saldo:", 1)[1]
+            outcomes.append("accettata" if ">accettata<" in wallet else "altro")
+    assert "accettata" in outcomes, "no bet was accepted after the delay: %s" % outcomes
+
+    # A GET must never be treated as a postback.
+    try:
+        fetch(A, cookie, path=PATH + "?" + urllib.parse.urlencode({"jakarta.faces.ViewState": "stateless"}))
+        sys.exit("a GET postback was accepted")
+    except urllib.error.HTTPError as error:
+        assert error.code == 405, error.code
+
+    request = urllib.request.Request(base(A) + PATH, headers={"Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        assert response.headers.get("Content-Encoding") == "gzip", "the page is not compressed"
 
     try:
         fetch(B, cookie, slip(page), origin="http://evil.example")

@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Plays the page in a real Chrome: what an HTTP client cannot see, the page's own scripts."""
+import re
+import time
+
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+
+options = webdriver.ChromeOptions()
+for argument in ("--headless=new", "--no-sandbox", "--window-size=1400,1000"):
+    options.add_argument(argument)
+options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+driver = webdriver.Chrome(options=options)
+
+
+def text(selector):
+    return driver.find_element(By.CSS_SELECTOR, selector).text
+
+
+def balance():
+    return int(re.search(r"Saldo: (\d+)", text("[id='account:wallet']")).group(1))
+
+
+def play(stake):
+    """Chooses a price, bets the stake and waits for the wallet to show it."""
+    for _ in range(15):
+        before = balance()
+        driver.find_element(By.CSS_SELECTOR, "button.price:not([disabled])").click()
+        field = driver.find_element(By.CSS_SELECTOR, "input[id^='stake'][id$='_input']")
+        driver.execute_script("arguments[0].select()", field)
+        field.send_keys(str(stake) + "\t")
+        driver.find_element(By.XPATH, "//button[contains(.,'Gioca')]").click()
+        time.sleep(1.5)
+        if "Giocata ricevuta" in text("[id=messages]") and balance() == before - stake:
+            return
+    raise AssertionError("no bet of %d was placed: %r" % (stake, text("[id=messages]")))
+
+
+try:
+    driver.get("http://localhost:8080/")
+    board = text("#board tbody")
+    WebDriverWait(driver, 15).until(lambda d: text("#board tbody") != board)  # the push patches the board
+    play(10)
+    assert driver.find_element(By.ID, "key").get_attribute("value") == "", "the slip was not cleared"
+    play(50)  # a second bet with another stake must be a new bet
+    errors = [entry for entry in driver.get_log("browser") if entry["level"] == "SEVERE"]
+    assert not errors, errors
+    driver.save_screenshot("board.png")
+    print("browser checks passed")
+finally:
+    driver.quit()

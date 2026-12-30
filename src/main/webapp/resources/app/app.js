@@ -35,6 +35,11 @@
             + board.tHead.rows[0].cells[column].textContent + " a " + price(Number(button.dataset.odds));
     });
 
+    window.quotavivaClear = function () {
+        ["key", "matchId", "selection", "odds"].forEach(function (id) { field(id).value = ""; });
+        field("slipText").textContent = "Scegli una quota.";
+    };
+
     function apply(match) {
         var row = board.querySelector('tr[data-slot="' + match.slot + '"]');
         if (!row) {
@@ -56,6 +61,12 @@
                 button.classList.add(next > previous ? "up" : "down");
             }
             button.dataset.odds = next || "";
+            if (next && next !== previous && field("matchId").value === match.id
+                && field("selection").value === button.dataset.selection) {
+                field("odds").value = next;
+                var text = field("slipText");
+                text.textContent = text.textContent.replace(/[0-9.]+$/, price(next));
+            }
         });
     }
 

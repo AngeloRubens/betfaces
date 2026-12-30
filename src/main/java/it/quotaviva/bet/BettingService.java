@@ -19,6 +19,8 @@ public final class BettingService {
 
     public static final Duration ACCEPTANCE_DELAY = Duration.ofSeconds(4);
     public static final long MAX_STAKE = 500;
+    /** A pending bet is accepted while the price stays within this percentage of the one quoted. */
+    static final int TOLERANCE_PERCENT = 5;
 
     public enum Result {
         PLACED, DUPLICATE, ODDS_CHANGED, MARKET_CLOSED, INVALID, INSUFFICIENT_FUNDS, TOO_MANY_OPEN, STORE_FULL
@@ -43,8 +45,10 @@ public final class BettingService {
             return Result.INVALID;
         }
         // A replayed POST must report success even if the odds have moved since.
-        if (store.bets(user).stream().anyMatch(bet -> bet.key().equals(key))) {
-            return Result.DUPLICATE;
+        for (Bet bet : bets(user)) {
+            if (bet.key().equals(key)) {
+                return bet.selection() == selection && bet.stake() == stake && bet.matchId().equals(matchId) ? Result.DUPLICATE : Result.INVALID;
+            }
         }
         Instant now = clock.instant();
         Match match = feed.match(matchId, now).orElse(null);
@@ -54,7 +58,7 @@ public final class BettingService {
         if (match.odds().get(selection) != odds) {
             return Result.ODDS_CHANGED;
         }
-        Bet bet = new Bet(key, matchId, match.home() + " - " + match.away(), selection, odds, stake,
+        Bet bet = new Bet(key, match.id(), match.home() + " - " + match.away(), selection, odds, stake,
                 now.plus(ACCEPTANCE_DELAY), Bet.Status.PENDING);
         return switch (store.place(user, bet)) {
             case PLACED -> Result.PLACED;
@@ -87,7 +91,8 @@ public final class BettingService {
 
     private void resolve(String user, Bet bet) {
         boolean stillOffered = feed.match(bet.matchId(), bet.acceptAt())
-                .map(match -> Integer.valueOf(bet.odds()).equals(match.odds().get(bet.selection())))
+                .map(match -> match.odds().get(bet.selection()))
+                .map(price -> Math.abs(price - bet.odds()) * 100 <= bet.odds() * TOLERANCE_PERCENT)
                 .orElse(false);
         if (stillOffered) {
             store.transition(user, bet.key(), Bet.Status.PENDING, Bet.Status.ACCEPTED, 0);

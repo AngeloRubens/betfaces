@@ -16,6 +16,15 @@
         <param-name>primefaces.THEME_CONFIGURATOR</param-name>
         <param-value>true</param-value>
     </context-param>
+    <!-- PrimeFaces 17 style sheets are large and PrimeFaces does not compress them. -->
+    <filter>
+        <filter-name>compression</filter-name>
+        <filter-class>org.omnifaces.filter.CompressedResponseFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>compression</filter-name>
+        <servlet-name>Faces</servlet-name>
+    </filter-mapping>
     <servlet>
         <servlet-name>Faces</servlet-name>
         <servlet-class>jakarta.faces.webapp.FacesServlet</servlet-class>

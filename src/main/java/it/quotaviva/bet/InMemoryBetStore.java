@@ -51,12 +51,25 @@ public final class InMemoryBetStore implements BetStore {
 
     @Override
     public Placement place(String user, Bet bet) {
+        if (accounts.containsKey(user)) {
+            return placeUnchecked(user, bet);
+        }
+        synchronized (this) {
+            return placeNew(user, bet);
+        }
+    }
+
+    private Placement placeNew(String user, Bet bet) {
         if (!accounts.containsKey(user) && accounts.size() >= maxAccounts) {
             evictIdle();
             if (accounts.size() >= maxAccounts) {
                 return Placement.STORE_FULL;
             }
         }
+        return placeUnchecked(user, bet);
+    }
+
+    private Placement placeUnchecked(String user, Bet bet) {
         AtomicReference<Placement> result = new AtomicReference<>();
         accounts.compute(user, (key, existing) -> {
             Account account = existing == null ? new Account() : existing;

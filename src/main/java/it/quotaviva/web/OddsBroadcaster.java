@@ -52,9 +52,13 @@ public class OddsBroadcaster {
 
     void add(Session session) {
         if (clients.size() >= MAX_CLIENTS) {
-            close(session);
+            close(session, "Too many clients");
             return;
         }
+        // Nothing is expected from clients, and one that stops reading must not keep its slot.
+        session.setMaxTextMessageBufferSize(128);
+        session.setMaxBinaryMessageBufferSize(128);
+        session.getAsyncRemote().setSendTimeout(5_000);
         clients.add(session);
     }
 
@@ -72,7 +76,13 @@ public class OddsBroadcaster {
             for (Session session : clients) {
                 // A slow client skips a tick instead of queueing messages without limit.
                 if (session.isOpen() && busy.add(session)) {
-                    session.getAsyncRemote().sendText(board, result -> busy.remove(session));
+                    try {
+                        session.getAsyncRemote().sendText(board, result -> busy.remove(session));
+                    }
+                    catch (RuntimeException e) {
+                        // This client misses a tick; the others must still get theirs.
+                        busy.remove(session);
+                    }
                 }
             }
         }
@@ -82,9 +92,9 @@ public class OddsBroadcaster {
         }
     }
 
-    private static void close(Session session) {
+    static void close(Session session, String reason) {
         try {
-            session.close(new CloseReason(CloseReason.CloseCodes.TRY_AGAIN_LATER, "Too many clients"));
+            session.close(new CloseReason(CloseReason.CloseCodes.TRY_AGAIN_LATER, reason));
         }
         catch (IOException e) {
             Logger.getLogger(OddsBroadcaster.class.getName()).log(Level.FINE, "Close failed", e);
