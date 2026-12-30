@@ -43,6 +43,7 @@ def slip(page):
     # Ask for exactly what the browser would: the ids in the button's own PrimeFaces.ab call.
     render = re.search(r'\bu:"([^"]+)"', html.unescape(play.group(2))).group(1)
     stake = next(n for n in fields if n.startswith("stake") and n.endswith("_input"))
+    print("button %s renders: %s" % (submit, render))
     fields.update({
         "key": str(uuid.uuid4()), "matchId": button.group(1), "selection": button.group(2), "odds": button.group(3),
         stake: "10", stake.replace("_input", "_hinput"): "10",
