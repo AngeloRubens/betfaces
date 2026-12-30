@@ -47,7 +47,7 @@ class SimulatedFeedTest {
     void bookmakerKeepsAMarginOnTheMatchResult() {
         for (Match match : new SimulatedFeed(3, 20).matches(T0)) {
             var odds = match.odds();
-            if (odds.containsKey(Selection.HOME) && odds.containsKey(Selection.DRAW) && odds.containsKey(Selection.AWAY)) {
+            if (odds.keySet().containsAll(List.of(Selection.HOME, Selection.DRAW, Selection.AWAY))) {
                 double book = 100.0 / odds.get(Selection.HOME) + 100.0 / odds.get(Selection.DRAW)
                         + 100.0 / odds.get(Selection.AWAY);
                 assertEquals(1.06, book, 0.02);

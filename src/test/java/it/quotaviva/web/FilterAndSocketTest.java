@@ -170,7 +170,9 @@ class FilterAndSocketTest {
     void aClientWhoseSendTimedOutIsClosed() throws Exception {
         int[] closed = {0};
         RemoteEndpoint.Async async = proxy(RemoteEndpoint.Async.class, (name, args) -> {
-            if (name.equals("sendText")) ((SendHandler) args[1]).onResult(new SendResult(new java.util.concurrent.TimeoutException()));
+            if (name.equals("sendText")) {
+                ((SendHandler) args[1]).onResult(new SendResult(new java.util.concurrent.TimeoutException()));
+            }
             return null;
         });
         Session session = (Session) Proxy.newProxyInstance(getClass().getClassLoader(),

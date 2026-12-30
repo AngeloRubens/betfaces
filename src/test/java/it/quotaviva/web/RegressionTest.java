@@ -62,14 +62,16 @@ class RegressionTest {
     @Test
     void mostBetsAreAcceptedWithTheRealFeed() {
         int accepted = 0, total = 0, user = 0;
-        BettingService service = new BettingService(feed, new InMemoryBetStore(clock, Duration.ofHours(2), 1_000_000), clock);
+        InMemoryBetStore store = new InMemoryBetStore(clock, Duration.ofHours(2), 1_000_000);
+        BettingService service = new BettingService(feed, store, clock);
         for (int s = 0; s < 420; s += 7) {
             Instant t = clock.now;
             List<String> users = new ArrayList<>();
             for (Match m : feed.matches(t)) {
                 for (var e : m.odds().entrySet()) {
                     String u = "u" + user++;
-                    assertEquals(BettingService.Result.PLACED, service.place(u, key(), m.id(), e.getKey(), e.getValue(), 10));
+                    assertEquals(BettingService.Result.PLACED,
+                            service.place(u, key(), m.id(), e.getKey(), e.getValue(), 10));
                     users.add(u);
                 }
             }
@@ -88,7 +90,8 @@ class RegressionTest {
         BettingService service = service();
         Match m = feed.matches(clock.now).stream().filter(x -> x.odds().size() == 5).findFirst().orElseThrow();
         for (int i = 0; i < 20; i++) {
-            assertEquals(BettingService.Result.PLACED, service.place("u", key(), m.id(), Selection.HOME, m.odds().get(Selection.HOME), 1));
+            assertEquals(BettingService.Result.PLACED,
+                    service.place("u", key(), m.id(), Selection.HOME, m.odds().get(Selection.HOME), 1));
         }
         clock.now = clock.now.plusSeconds(600);
         Match n = feed.matches(clock.now).stream().filter(x -> !x.odds().isEmpty()).findFirst().orElseThrow();
@@ -128,7 +131,8 @@ class RegressionTest {
                 String user = "u" + i;
                 calls.add(() -> {
                     barrier.await();
-                    return store.place(user, new Bet(key(), "0-1", "a", Selection.HOME, 200, 1, Instant.EPOCH, Bet.Status.PENDING));
+                    Bet bet = new Bet(key(), "0-1", "a", Selection.HOME, 200, 1, Instant.EPOCH, Bet.Status.PENDING);
+                    return store.place(user, bet);
                 });
             }
             int placed = 0;
@@ -171,7 +175,8 @@ class RegressionTest {
                 if (current.get(1).contains(minute)) same++;
             }
         }
-        assertTrue(same * 4 < any, same + " of " + any + " next-match home goals fall on the minute of a current away goal");
+        assertTrue(same * 4 < any,
+                same + " of " + any + " next-match home goals fall on the minute of a current away goal");
     }
 
     // --- websocket ---
@@ -193,7 +198,8 @@ class RegressionTest {
                         }
                         return null;
                     });
-            session = (Session) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Session.class}, (p, m, args) -> switch (m.getName()) {
+            session = (Session) Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[] {Session.class}, (p, m, args) -> switch (m.getName()) {
                 case "isOpen" -> closed == 0;
                 case "getAsyncRemote" -> async;
                 case "hashCode" -> System.identityHashCode(p);
