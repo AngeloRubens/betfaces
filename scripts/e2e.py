@@ -132,8 +132,9 @@ def main():
         assert error.code == 405, error.code
 
     resource = html.unescape(re.search(r'href="(/jakarta\.faces\.resource/theme\.css[^"]*)"', page).group(1))
+    script = html.unescape(re.search(r'src="(/jakarta\.faces\.resource/core\.js[^"]*)"', page).group(1))
     encodings = {}
-    for path in (PATH, PATH + "index.xhtml", resource):
+    for path in (PATH, PATH + "index.xhtml", resource, script):
         request = urllib.request.Request(base(A) + path, headers={"Accept-Encoding": "gzip"})
         with urllib.request.urlopen(request, timeout=30) as response:
             encodings[path.split("?")[0]] = response.headers.get("Content-Encoding")
