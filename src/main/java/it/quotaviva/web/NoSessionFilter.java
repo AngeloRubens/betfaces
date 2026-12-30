@@ -12,8 +12,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * An HttpSession would pin a user to a node, so asking for one fails the request. A session listener
- * cannot do this: the container swallows what it throws and keeps the session.
+ * Catches the application asking for a session before one exists. In development the request fails,
+ * which {@link NoSessionGuard} cannot achieve alone: the container may swallow what a listener throws.
  */
 @WebFilter("/*")
 public class NoSessionFilter extends HttpFilter {
@@ -33,7 +33,9 @@ public class NoSessionFilter extends HttpFilter {
             public HttpSession getSession(boolean create) {
                 HttpSession session = super.getSession(false);
                 if (session == null && create) {
-                    throw new IllegalStateException("An HttpSession was requested");
+                    // Fails the request in development; in production it is only logged.
+                    NoSessionGuard.report(request.getServletContext(), "An HttpSession was requested");
+                    return super.getSession(true);
                 }
                 return session;
             }

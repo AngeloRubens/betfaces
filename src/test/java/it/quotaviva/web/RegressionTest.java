@@ -254,14 +254,37 @@ class RegressionTest {
         assertTrue(json.contains("\"odds\":{\"HOME\":240}"), json);
     }
 
+    private static <T> T fake(Class<T> type, java.util.function.BiFunction<String, Object[], Object> answer) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, args) -> answer.apply(method.getName(), args)));
+    }
+
+    private static jakarta.servlet.ServletContext stage(String stage) {
+        return fake(jakarta.servlet.ServletContext.class, (name, args) -> "getInitParameter".equals(name) ? stage : null);
+    }
+
+    private static void askForASession(String stage) throws Exception {
+        var request = fake(jakarta.servlet.http.HttpServletRequest.class,
+                (name, args) -> "getServletContext".equals(name) ? stage(stage) : null);
+        new NoSessionFilter().doFilter(request, null, (wrapped, response) ->
+                ((jakarta.servlet.http.HttpServletRequest) wrapped).getSession());
+    }
+
+    private static jakarta.servlet.http.HttpSessionEvent sessionIn(String stage) {
+        return new jakarta.servlet.http.HttpSessionEvent(fake(jakarta.servlet.http.HttpSession.class,
+                (name, args) -> "getServletContext".equals(name) ? stage(stage) : null));
+    }
+
     @Test
-    void askingForASessionFailsTheRequest() {
-        var request = (jakarta.servlet.http.HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[] {jakarta.servlet.http.HttpServletRequest.class}, (p, m, args) -> null);
-        var filter = new NoSessionFilter();
-        assertThrows(IllegalStateException.class,
-                () -> filter.doFilter(request, null, (wrapped, response) ->
-                        ((jakarta.servlet.http.HttpServletRequest) wrapped).getSession()));
+    void aSessionFailsInDevelopment() {
+        assertThrows(IllegalStateException.class, () -> askForASession("Development"));
+        assertThrows(IllegalStateException.class, () -> new NoSessionGuard().sessionCreated(sessionIn(null)));
+    }
+
+    @Test
+    void aSessionIsOnlyReportedInProduction() {
+        assertDoesNotThrow(() -> askForASession("Production"));
+        assertDoesNotThrow(() -> new NoSessionGuard().sessionCreated(sessionIn("Production")));
     }
 
     @Test

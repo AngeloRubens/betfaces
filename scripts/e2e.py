@@ -24,8 +24,22 @@ def fetch(node, cookie=None, data=None, origin=None, path=PATH):
         return response.read().decode(), cookies
 
 
-def slip(page):
-    """Fields of the bet slip form, filled with the first odds on offer."""
+def stable_offers(page):
+    """(match, selection, odds) for prices unlikely to move: the shortest ones, well before full time."""
+    offers = []
+    for row in re.findall(r'<tr[^>]* data-id=.*?</tr>', page, re.S):
+        minute = re.search(r'class="minute">\s*(\d+)', row)
+        if minute and int(minute.group(1)) < 70:
+            match = re.search(r' data-id="([^"]+)"', row).group(1)
+            prices = [(int(o), s) for s, o in re.findall(r'data-selection="(\w+)"[^>]* data-odds="(\d+)"', row)]
+            if prices:
+                odds, selection = min(prices)
+                offers.append((match, selection, str(odds)))
+    return sorted(offers, key=lambda offer: int(offer[2]))
+
+
+def slip(page, offer=None):
+    """Fields of the bet slip form, filled with the given offer or else the first odds on the board."""
     form = re.search(r'<form id="slip".*?</form>', page, re.S).group(0)
     fields = {}
     for tag in re.findall(r"<input[^>]*>", form):
@@ -45,7 +59,8 @@ def slip(page):
     render = " ".join(re.split(r"[ ,]+", render))  # as PrimeFaces' own script does before sending
     stake = next(n for n in fields if n.startswith("stake") and n.endswith("_input"))
     fields.update({
-        "key": str(uuid.uuid4()), "matchId": button.group(1), "selection": button.group(2), "odds": button.group(3),
+        "key": str(uuid.uuid4()), "matchId": offer[0] if offer else button.group(1),
+        "selection": offer[1] if offer else button.group(2), "odds": offer[2] if offer else button.group(3),
         stake: "10", stake.replace("_input", "_hinput"): "10",
         "jakarta.faces.partial.ajax": "true", "jakarta.faces.source": submit,
         "jakarta.faces.partial.execute": "@all", "jakarta.faces.partial.render": render,
@@ -99,10 +114,11 @@ def main():
 
     # The bet must not stay pending, and prices must usually survive the live delay.
     outcomes = []
-    for _ in range(8):
+    for attempt in range(8):
         page, fresh = fetch(A)
         player = next(c for c in fresh if c.startswith("qv_id=")).split(";")[0]
-        if "Giocata ricevuta" in fetch(B, player, slip(page))[0]:
+        offers = stable_offers(page)
+        if "Giocata ricevuta" in fetch(B, player, slip(page, offers[attempt % len(offers)]))[0]:
             time.sleep(5)
             wallet = fetch(B, player)[0].split("Saldo:", 1)[1]
             outcomes.append("accettata" if ">accettata<" in wallet else "altro")

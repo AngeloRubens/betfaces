@@ -22,8 +22,8 @@ Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
 
 ## Come è fatta
 
-- Vista transient, bean solo `@RequestScoped` e `@ApplicationScoped`, `NoSessionFilter` che fa fallire
-  ogni richiesta di una `HttpSession`.
+- Vista transient, bean solo `@RequestScoped` e `@ApplicationScoped`, `NoSessionGuard` e `NoSessionFilter`:
+  una `HttpSession` fa fallire la richiesta in `Development` e produce un `SEVERE` in `Production`.
 - Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `QUOTAVIVA_SECRET`.
 - Feed simulato calcolato da seme e orologio: ogni nodo ottiene le stesse partite senza parlarsi.
 - Quote in push da un endpoint Jakarta WebSocket senza identificativi legati al nodo.
