@@ -18,6 +18,16 @@ def text(selector):
     return driver.find_element(By.CSS_SELECTOR, selector).text
 
 
+js = driver.execute_script
+BETS = "return document.querySelectorAll('.bets li').length"
+# Two open prices on different matches.
+PICK = """
+const rows = [...document.querySelectorAll('#board tbody tr')]
+    .map(r => r.querySelector('button.price:not([disabled])')).filter(b => b);
+return [rows[0], rows[rows.length - 1]];
+"""
+
+
 def balance():
     return int(re.search(r"Saldo: (\d+)", text("[id='account:wallet']")).group(1))
 
@@ -50,6 +60,34 @@ try:
     play(10)
     assert driver.find_element(By.ID, "key").get_attribute("value") == "", "the slip was not cleared"
     play(50)  # a second bet with another stake must be a new bet
+    # On a slow line, choosing another price right after "Gioca" must not change the bet being placed.
+    driver.set_network_conditions(offline=False, latency=1500, throughput=500 * 1024)
+    placed = 0
+    for attempt in range(12):
+        time.sleep(3)
+        first, second = js(PICK)
+        js("arguments[0].click()", first)
+        wanted = js("return document.getElementById('matchId').value + ' ' + document.getElementById('selection').value")
+        wanted_text = text("#slipText").rsplit(" a ", 1)[0]
+        count = js(BETS)
+        js("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Gioca')).click()")
+        time.sleep(0.2)
+        js("arguments[0].click()", second)
+        chosen = text("#slipText")
+        time.sleep(6)
+        if js(BETS) == count:
+            continue  # the price moved: nothing was placed
+        newest = js("return document.querySelector('.bets li').textContent")
+        match, label = wanted_text.split(" \u2014 ")
+        assert " ".join(newest.split()).startswith("%s \u2014 %s a " % (match, label)), \
+            "chose %r (%s), placed %r" % (wanted_text, wanted, newest)
+        assert text("#slipText").rsplit(" a ", 1)[0] == chosen.rsplit(" a ", 1)[0], "the newer choice was wiped"
+        placed += 1
+        if placed == 3:
+            break
+    assert placed >= 3, "only %d bets were placed on the slow line" % placed
+    driver.delete_network_conditions()
+
     errors = [entry for entry in driver.get_log("browser") if entry["level"] == "SEVERE"]
     assert not errors, errors
     driver.save_screenshot("board.png")

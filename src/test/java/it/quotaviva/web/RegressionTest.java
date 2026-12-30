@@ -1,16 +1,39 @@
 package it.quotaviva.web;
 
-import static org.junit.jupiter.api.Assertions.*;
-
-import java.lang.reflect.*;
-import java.time.*;
-import java.util.*;
-import java.util.concurrent.*;
-
-import jakarta.websocket.*;
-
-import it.quotaviva.bet.*;
-import it.quotaviva.feed.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import jakarta.websocket.RemoteEndpoint;
+import jakarta.websocket.SendHandler;
+import jakarta.websocket.SendResult;
+import jakarta.websocket.Session;
+import it.quotaviva.bet.Bet;
+import it.quotaviva.bet.BetStore;
+import it.quotaviva.bet.BettingService;
+import it.quotaviva.bet.InMemoryBetStore;
+import it.quotaviva.feed.Match;
+import it.quotaviva.feed.Selection;
+import it.quotaviva.feed.SimulatedFeed;
 
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +77,6 @@ class RegressionTest {
             }
             clock.now = t.plusSeconds(7);
         }
-        System.out.println("ACCEPTANCE " + accepted + "/" + total + " = " + (100 * accepted / total) + "%");
         assertTrue(accepted * 2 > total, "accepted only " + accepted + " of " + total);
     }
 
@@ -112,7 +134,6 @@ class RegressionTest {
             }
             worst = Math.max(worst, placed);
         }
-        System.out.println("ACCOUNTS with limit 1: " + worst);
         assertEquals(1, worst);
     }
 
@@ -146,9 +167,7 @@ class RegressionTest {
                 any++;
                 if (current.get(1).contains(minute)) same++;
             }
-            if (slot < 5) System.out.println("SEED0 slot " + slot + " current away " + current.get(1) + " next home " + next.get(0));
         }
-        System.out.println("SEED0 replayed goals " + same + "/" + any);
         assertTrue(same * 4 < any, same + " of " + any + " next-match home goals fall on the minute of a current away goal");
     }
 

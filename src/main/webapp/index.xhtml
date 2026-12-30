@@ -61,8 +61,10 @@
                         <div class="stake">
                             <p:inputNumber id="stake" value="#{board.stake}" minValue="1" maxValue="500"
                                            decimalPlaces="0"/>
-                            <p:commandButton value="Gioca" action="#{board.place}" process="@form" oncomplete="if (args.placed) { quotavivaClear(); }"
-                                             update="messages :account:wallet"/>
+                            <!-- async: a queued request would read the form later, after another choice. -->
+                            <p:commandButton value="Gioca" action="#{board.place}" async="true" process="@form"
+                                             update="messages :account:wallet"
+                                             oncomplete="if (args.placed) { quotavivaClear(args.placed); }"/>
                         </div>
                     </h:form>
                 </p:card>

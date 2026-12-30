@@ -3,6 +3,7 @@ package it.quotaviva.web;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
@@ -25,6 +26,7 @@ public class IdentityFilter extends HttpFilter {
     private static final long serialVersionUID = 1L;
     static final String USER = "quotaviva.user";
     private static final String COOKIE = "qv_id";
+    private static final int MAX_AGE = 60 * 60 * 24 * 30;
 
     @Inject
     private Services services;
@@ -49,14 +51,12 @@ public class IdentityFilter extends HttpFilter {
         Optional<String> user = cookie(request).flatMap(services.identity()::verify);
         if (user.isEmpty()) {
             String token = services.identity().newToken();
-            Cookie cookie = new Cookie(COOKIE, token);
-            cookie.setHttpOnly(true);
             // Behind a TLS proxy the request itself is plain HTTP.
-            cookie.setSecure(request.isSecure() || "https".equals(request.getHeader("X-Forwarded-Proto")));
-            cookie.setPath(request.getContextPath().isEmpty() ? "/" : request.getContextPath());
-            cookie.setAttribute("SameSite", "Lax");
-            cookie.setMaxAge(60 * 60 * 24 * 30);
-            response.addCookie(cookie);
+            boolean secure = request.isSecure() || "https".equals(request.getHeader("X-Forwarded-Proto"));
+            String path = request.getContextPath().isEmpty() ? "/" : request.getContextPath();
+            // Written as a header: Quarkus drops the SameSite attribute of a Cookie.
+            response.addHeader("Set-Cookie", COOKIE + "=" + token + "; Path=" + path + "; Max-Age=" + MAX_AGE
+                    + "; HttpOnly; SameSite=Lax" + (secure ? "; Secure" : ""));
             user = services.identity().verify(token);
         }
         request.setAttribute(USER, user.orElseThrow());
@@ -68,6 +68,10 @@ public class IdentityFilter extends HttpFilter {
 
     /** Static resources, which must stay cacheable, and the public odds socket need no identity. */
     static boolean isAnonymous(String path) {
+        // The raw path: the container may still resolve dots in it to a page.
+        if (path.contains("..") || path.contains(";") || path.toLowerCase(Locale.ROOT).contains("%2e")) {
+            return false;
+        }
         return path.startsWith("/jakarta.faces.resource/") || path.startsWith("/ws/");
     }
 

@@ -22,6 +22,7 @@ public class CompressionFilter extends CompressedResponseFilter {
     public void doFilter(HttpServletRequest request, HttpServletResponse response, HttpSession session,
                          FilterChain chain) throws ServletException, IOException {
         if (SERVER_COMPRESSES) {
+            response.addHeader("Vary", "Accept-Encoding");
             chain.doFilter(request, response);
         }
         else {

@@ -8,7 +8,7 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | GlassFish Embedded (web) | 8.0.6-SNAPSHOT |
 | Mojarra | 4.1.24, sostituita nel JAR del server (`scripts/swap-mojarra.py`) |
 | PrimeFaces | 17.0.0-M3 |
-| OmniFaces | 5.6.1 |
+| OmniFaces | 5.6.1 (5.5.8 su Quarkus) |
 
 ## Runtime
 
@@ -50,6 +50,8 @@ viaggiano in cookie, il resto resta nel browser. Lo schema predefinito segue il 
   riavvio. Serve un adattatore distribuito (per esempio Redis).
 - Le quote cambiano solo con il minuto di gioco (ogni 4 secondi).
 - Nessuna protezione da bot o abusi.
+- Un client WebSocket che smette di leggere perde il posto, ma su GlassFish e Quarkus la connessione
+  TCP può restare aperta: va chiusa dal proxy.
 
 ## Dietro un proxy
 
@@ -64,7 +66,7 @@ L'artefatto `quotaviva` contiene WAR, log e una schermata. Gli stessi passi in l
 
 ```bash
 mvn verify
-scripts/glassfish.sh setup && scripts/glassfish.sh start   # porte 8080 e 9080
+scripts/glassfish.sh setup && scripts/glassfish.sh start   # porte 8080 e 9080; anche liberty.sh, quarkus.sh
 python3 -I scripts/e2e.py
 scripts/glassfish.sh stop
 ```

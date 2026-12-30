@@ -35,7 +35,10 @@
             + board.tHead.rows[0].cells[column].textContent + " a " + price(Number(button.dataset.odds));
     });
 
-    window.quotavivaClear = function () {
+    window.quotavivaClear = function (key) {
+        if (field("key").value !== key) {
+            return; // another price was chosen while the bet was in flight
+        }
         ["key", "matchId", "selection", "odds"].forEach(function (id) { field(id).value = ""; });
         field("slipText").textContent = "Scegli una quota.";
     };

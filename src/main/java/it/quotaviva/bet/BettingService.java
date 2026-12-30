@@ -47,7 +47,9 @@ public final class BettingService {
         // A replayed POST must report success even if the odds have moved since.
         for (Bet bet : bets(user)) {
             if (bet.key().equals(key)) {
-                return bet.selection() == selection && bet.stake() == stake && bet.matchId().equals(matchId) ? Result.DUPLICATE : Result.INVALID;
+                boolean same = bet.selection() == selection && bet.stake() == stake
+                        && bet.matchId().equals(matchId);
+                return same ? Result.DUPLICATE : Result.INVALID;
             }
         }
         Instant now = clock.instant();

@@ -2,6 +2,7 @@ package it.quotaviva.web;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -27,7 +28,9 @@ public class OddsBroadcaster {
     static final int MAX_CLIENTS = 5_000;
 
     private final Set<Session> clients = ConcurrentHashMap.newKeySet();
-    private final Set<Session> busy = ConcurrentHashMap.newKeySet();
+    /** Sessions with a send under way, and when it started. */
+    private final Map<Session, Long> busy = new ConcurrentHashMap<>();
+    static final long STALLED_NANOS = TimeUnit.SECONDS.toNanos(10);
 
     @Inject
     private OddsFeed feed;
@@ -55,7 +58,8 @@ public class OddsBroadcaster {
             close(session, "Too many clients");
             return;
         }
-        // Nothing is expected from clients, and one that stops reading must not keep its slot.
+        // Nothing is expected from clients, and one that stops reading must not keep its slot here.
+        // GlassFish and Quarkus may still leave its TCP connection open: a proxy has to time that out.
         session.setMaxTextMessageBufferSize(128);
         session.setMaxBinaryMessageBufferSize(128);
         session.getAsyncRemote().setSendTimeout(5_000);
@@ -75,9 +79,14 @@ public class OddsBroadcaster {
             String board = BoardJson.of(feed.matches(Instant.now()));
             for (Session session : clients) {
                 // A slow client skips a tick instead of queueing messages without limit.
-                if (session.isOpen() && busy.add(session)) {
+                Long since = session.isOpen() ? busy.putIfAbsent(session, System.nanoTime()) : Long.valueOf(System.nanoTime());
+                if (since != null && System.nanoTime() - since > STALLED_NANOS) {
+                    // Not every runtime reports the send timeout, and closing may block.
+                    Thread.ofVirtual().start(() -> sent(session, false));
+                }
+                if (since == null) {
                     try {
-                        session.getAsyncRemote().sendText(board, result -> busy.remove(session));
+                        session.getAsyncRemote().sendText(board, result -> sent(session, result.isOK()));
                     }
                     catch (RuntimeException e) {
                         // This client misses a tick; the others must still get theirs.
@@ -89,6 +98,15 @@ public class OddsBroadcaster {
         catch (RuntimeException e) {
             // An exception escaping here would cancel the schedule for good.
             Logger.getLogger(OddsBroadcaster.class.getName()).log(Level.WARNING, "Odds push failed", e);
+        }
+    }
+
+    /** A failed or timed out send means the client is gone or not reading: its slot goes to another. */
+    private void sent(Session session, boolean ok) {
+        busy.remove(session);
+        if (!ok) {
+            clients.remove(session);
+            close(session, "Not reading");
         }
     }
 

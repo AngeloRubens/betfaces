@@ -10,7 +10,8 @@ import jakarta.websocket.server.ServerEndpoint;
 /**
  * Public odds push. The connection carries no node-specific identifier and needs no prior page from
  * this node: any node can accept it, which is why {@code o:socket} is not used here. The data is the
- * same for everybody and nothing is read from clients (sending closes the connection), so there is nothing to authorise.
+ * same for everybody and messages from clients are never read (most runtimes close the connection, Quarkus ignores
+ * small ones), so there is nothing to authorise.
  */
 @ServerEndpoint("/ws/odds")
 public class OddsSocket {

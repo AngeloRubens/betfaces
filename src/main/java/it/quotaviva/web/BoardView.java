@@ -112,7 +112,7 @@ public class BoardView {
         FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(
                 ok ? FacesMessage.SEVERITY_INFO : FacesMessage.SEVERITY_WARN, text, null));
         bets = null;
-        org.primefaces.PrimeFaces.current().ajax().addCallbackParam("placed", ok);
+        org.primefaces.PrimeFaces.current().ajax().addCallbackParam("placed", ok ? key : null);
     }
 
     private static Selection parse(String value) {

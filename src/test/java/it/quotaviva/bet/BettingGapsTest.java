@@ -1,12 +1,17 @@
 package it.quotaviva.bet;
 
-import static org.junit.jupiter.api.Assertions.*;
-
-import java.time.*;
-import java.util.*;
-import java.util.concurrent.*;
-
-import it.quotaviva.feed.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import it.quotaviva.feed.Match;
+import it.quotaviva.feed.Selection;
+import it.quotaviva.feed.SimulatedFeed;
 
 import org.junit.jupiter.api.Test;
 
