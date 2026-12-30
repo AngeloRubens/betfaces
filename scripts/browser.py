@@ -40,7 +40,13 @@ def play(stake):
 try:
     driver.get("http://localhost:8080/")
     board = text("#board tbody")
-    WebDriverWait(driver, 15).until(lambda d: text("#board tbody") != board)  # the push patches the board
+    try:
+        WebDriverWait(driver, 15).until(lambda d: text("#board tbody") != board)  # the push patches the board
+    except Exception:
+        print("console:", driver.get_log("browser"))
+        print("scripts:", driver.execute_script("return [...document.scripts].map(s => s.src)"))
+        print("socket:", driver.execute_script("return document.getElementById('board').dataset.socket"))
+        raise
     play(10)
     assert driver.find_element(By.ID, "key").get_attribute("value") == "", "the slip was not cleared"
     play(50)  # a second bet with another stake must be a new bet

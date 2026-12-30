@@ -14,6 +14,9 @@ import jakarta.servlet.http.HttpSession;
 /**
  * Fails any request in which the application asks for a session before one exists, which
  * {@link NoSessionGuard} cannot achieve alone: a container may swallow what a listener throws.
+ *
+ * <p>The one exception is the WebSocket handshake, where Open Liberty's own implementation asks for a
+ * session. It is told there is none, which the specification allows, so none is created.
  */
 @WebFilter("/*")
 public class NoSessionFilter extends HttpFilter {
@@ -23,6 +26,7 @@ public class NoSessionFilter extends HttpFilter {
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
+        boolean socket = request.getRequestURI().startsWith(request.getContextPath() + "/ws/");
         chain.doFilter(new HttpServletRequestWrapper(request) {
             @Override
             public HttpSession getSession() {
@@ -32,7 +36,7 @@ public class NoSessionFilter extends HttpFilter {
             @Override
             public HttpSession getSession(boolean create) {
                 HttpSession session = super.getSession(false);
-                if (session == null && create) {
+                if (session == null && create && !socket) {
                     NoSessionGuard.fail("An HttpSession was requested");
                 }
                 return session;

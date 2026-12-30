@@ -259,9 +259,25 @@ class RegressionTest {
                 (proxy, method, args) -> answer.apply(method.getName(), args)));
     }
 
+    private static jakarta.servlet.http.HttpServletRequest requestFor(String uri) {
+        return fake(jakarta.servlet.http.HttpServletRequest.class, (name, args) -> switch (name) {
+            case "getRequestURI" -> uri;
+            case "getContextPath" -> "";
+            default -> null;
+        });
+    }
+
+    @Test
+    void theSocketHandshakeIsToldThereIsNoSession() throws Exception {
+        Object[] seen = {"unset"};
+        new NoSessionFilter().doFilter(requestFor("/ws/odds"), null,
+                (wrapped, response) -> seen[0] = ((jakarta.servlet.http.HttpServletRequest) wrapped).getSession());
+        assertNull(seen[0]);
+    }
+
     @Test
     void askingForASessionFailsTheRequest() {
-        var request = fake(jakarta.servlet.http.HttpServletRequest.class, (name, args) -> null);
+        var request = requestFor("/index.xhtml");
         assertThrows(IllegalStateException.class, () -> new NoSessionFilter().doFilter(request, null,
                 (wrapped, response) -> ((jakarta.servlet.http.HttpServletRequest) wrapped).getSession()));
     }
