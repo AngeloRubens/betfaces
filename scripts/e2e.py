@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""End-to-end checks against two running nodes. Standard library only."""
+import base64, html, json, os, re, socket, sys, urllib.error, urllib.parse, urllib.request, uuid
+
+A, B = ("localhost", 8080), ("localhost", 9080)
+PATH = "/quotaviva/"
+
+
+def base(node):
+    return "http://%s:%d" % node
+
+
+def fetch(node, cookie=None, data=None, origin=None, path=PATH):
+    headers = {}
+    if cookie:
+        headers["Cookie"] = cookie
+    if data is not None:
+        headers.update({"Content-Type": "application/x-www-form-urlencoded", "Faces-Request": "partial/ajax",
+                        "Origin": origin or base(node)})
+        data = urllib.parse.urlencode(data).encode()
+    with urllib.request.urlopen(urllib.request.Request(base(node) + path, data, headers), timeout=30) as response:
+        cookies = response.headers.get_all("Set-Cookie") or []
+        assert not any("JSESSIONID" in c for c in cookies), "a session cookie was set: %s" % cookies
+        return response.read().decode(), cookies
+
+
+def slip(page):
+    """Fields of the bet slip form, filled with the first odds on offer."""
+    form = re.search(r'<form id="slip".*?</form>', page, re.S).group(0)
+    fields = {}
+    for tag in re.findall(r"<input[^>]*>", form):
+        name = re.search(r'name="([^"]*)"', tag)
+        value = re.search(r'value="([^"]*)"', tag)
+        if name:
+            fields[name.group(1)] = html.unescape(value.group(1)) if value else ""
+    state = fields["jakarta.faces.ViewState"]
+    assert state == "stateless", "the view is not transient: %s" % state
+    button = re.search(r'<tr[^>]*data-id="([^"]+)"(?:(?!</tr>).)*?data-selection="(\w+)"[^>]*data-odds="(\d+)"',
+                       page, re.S)
+    assert button, "no odds on the board"
+    submit = re.search(r'<button id="([^"]+)" name="[^"]+"[^>]*>(?:(?!</button>).)*Gioca', form, re.S).group(1)
+    stake = next(n for n in fields if n.startswith("stake") and n.endswith("_input"))
+    fields.update({
+        "key": str(uuid.uuid4()), "matchId": button.group(1), "selection": button.group(2), "odds": button.group(3),
+        stake: "10", stake.replace("_input", "_hinput"): "10",
+        "jakarta.faces.partial.ajax": "true", "jakarta.faces.source": submit,
+        "jakarta.faces.partial.execute": "@all", "jakarta.faces.partial.render": "messages wallet",
+        submit: submit,
+    })
+    return fields
+
+
+def websocket_board(node):
+    """Opens the odds socket with no cookie and returns the first board pushed."""
+    with socket.create_connection(node, timeout=15) as sock:
+        key = base64.b64encode(os.urandom(16)).decode()
+        sock.sendall(("GET %sws/odds HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                      "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (PATH, *node, key)).encode())
+        stream = sock.makefile("rb")
+        status = stream.readline()
+        assert b"101" in status, status
+        while stream.readline() not in (b"\r\n", b""):
+            pass
+        first = stream.read(2)
+        length = first[1] & 0x7F
+        if length == 126:
+            length = int.from_bytes(stream.read(2), "big")
+        elif length == 127:
+            length = int.from_bytes(stream.read(8), "big")
+        return json.loads(stream.read(length))
+
+
+def main():
+    page, cookies = fetch(A)
+    cookie = next(c for c in cookies if c.startswith("qv_id=")).split(";")[0]
+    assert "HttpOnly" in cookies[0]
+
+    _, again = fetch(B, cookie)
+    assert not again, "node B did not recognise the identity issued by node A"
+
+    # A page rendered by node A is posted to node B. Odds move, so allow a few attempts.
+    for _ in range(10):
+        page, _ = fetch(A, cookie)
+        reply, _ = fetch(B, cookie, slip(page))
+        if "Giocata ricevuta" in reply:
+            break
+    else:
+        sys.exit("no bet was accepted by node B:\n" + reply[:3000])
+    assert "990 gettoni" in reply, reply[:3000]
+
+    try:
+        fetch(B, cookie, slip(page), origin="http://evil.example")
+        sys.exit("a cross-site POST was accepted")
+    except urllib.error.HTTPError as error:
+        assert error.code == 403, error.code
+
+    boards = [websocket_board(node) for node in (A, B)]
+    for board in boards:
+        assert len(board) == 20
+    assert [m["home"] for m in boards[0]] == [m["home"] for m in boards[1]], "the nodes disagree"
+
+    for resource in re.findall(r'(?:src|href)="(/quotaviva/jakarta\.faces\.resource/[^"]+)"', page):
+        fetch(A, path=html.unescape(resource))
+    print("end-to-end checks passed")
+
+
+if __name__ == "__main__":
+    main()

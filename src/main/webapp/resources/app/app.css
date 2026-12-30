@@ -1,0 +1,15 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #0f1720; color: #e8eef4; }
+header { display: flex; gap: 1rem; align-items: baseline; padding: .75rem 1rem; background: #0b5d3b; }
+main { display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem; }
+section { flex: 3 1 36rem; overflow-x: auto; }
+aside { flex: 1 1 18rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .35rem .5rem; border-bottom: 1px solid #243244; text-align: left; }
+.price { min-width: 4.2rem; padding: .35rem; border: 0; border-radius: .25rem; background: #1d2b3a; color: #ffd84d; cursor: pointer; }
+.price:disabled { color: #6b7785; cursor: default; }
+.price.up { animation: up 1.2s; }
+.price.down { animation: down 1.2s; }
+tr.suspended .teams::after { content: " (sospesa)"; color: #ff8a65; }
+.bets { padding-left: 1rem; }
+@keyframes up { from { background: #1b7f4b; } }
+@keyframes down { from { background: #9b2c2c; } }

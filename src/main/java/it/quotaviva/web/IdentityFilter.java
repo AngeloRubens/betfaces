@@ -1,0 +1,76 @@
+package it.quotaviva.web;
+
+import java.io.IOException;
+import java.net.URI;
+import java.util.Arrays;
+import java.util.Optional;
+
+import jakarta.inject.Inject;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebFilter;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpFilter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+/**
+ * Rejects cross-site state changes, then puts the user id on the request, issuing the signed cookie
+ * on a first visit. A transient view carries no CSRF token, so the origin check is the defence.
+ */
+@WebFilter("*.xhtml")
+public class IdentityFilter extends HttpFilter {
+
+    private static final long serialVersionUID = 1L;
+    static final String USER = "quotaviva.user";
+    private static final String COOKIE = "qv_id";
+
+    @Inject
+    private Services services;
+
+    @Override
+    protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        if (!"GET".equals(request.getMethod()) && !"HEAD".equals(request.getMethod())
+                && !sameOrigin(request.getHeader("Origin"), request.getHeader("Host"))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Cross-site request rejected");
+            return;
+        }
+        Optional<String> user = cookie(request).flatMap(services.identity()::verify);
+        if (user.isEmpty()) {
+            String token = services.identity().newToken();
+            Cookie cookie = new Cookie(COOKIE, token);
+            cookie.setHttpOnly(true);
+            cookie.setSecure(request.isSecure());
+            cookie.setPath(request.getContextPath().isEmpty() ? "/" : request.getContextPath());
+            cookie.setAttribute("SameSite", "Lax");
+            cookie.setMaxAge(60 * 60 * 24 * 30);
+            response.addCookie(cookie);
+            user = services.identity().verify(token);
+        }
+        request.setAttribute(USER, user.orElseThrow());
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("X-Frame-Options", "DENY");
+        chain.doFilter(request, response);
+    }
+
+    /** True when the Origin header names the very host this request was sent to. */
+    static boolean sameOrigin(String origin, String host) {
+        if (origin == null || host == null) {
+            return false;
+        }
+        try {
+            return host.equalsIgnoreCase(URI.create(origin).getRawAuthority());
+        }
+        catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static Optional<String> cookie(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        return cookies == null ? Optional.empty() : Arrays.stream(cookies)
+                .filter(c -> COOKIE.equals(c.getName())).map(Cookie::getValue).findFirst();
+    }
+}
