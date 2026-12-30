@@ -76,6 +76,8 @@ def websocket_board(node):
 
 def main():
     page, cookies = fetch(A)
+    missing = re.findall(r'[^"]*RES_NOT_FOUND[^"]*|[^"]*/jakarta\.faces\.resource/theme\.css[^"]*ln=primefaces-saga[^"]*', page)
+    assert not missing, "the page asks for resources that do not exist: %s" % missing
     cookie = next(c for c in cookies if c.startswith("qv_id=")).split(";")[0]
     assert "HttpOnly" in cookies[0]
 
