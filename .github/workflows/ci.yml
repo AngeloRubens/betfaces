@@ -31,11 +31,11 @@ jobs:
             ! grep -q "An HttpSession was created" "$log"
           done
       - name: Screenshot
-        run: google-chrome --headless --no-sandbox --window-size=1400,1000 --virtual-time-budget=8000 --screenshot=board.png http://localhost:8080/quotaviva/
+        run: google-chrome --headless --no-sandbox --window-size=1400,1000 --virtual-time-budget=8000 --screenshot=board.png http://localhost:8080/
       - name: Server logs
         if: failure()
         run: tail -n 150 .glassfish/node-*.log || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: quotaviva

@@ -3,7 +3,7 @@
 import base64, html, json, os, re, socket, sys, urllib.error, urllib.parse, urllib.request, uuid
 
 A, B = ("localhost", 8080), ("localhost", 9080)
-PATH = "/quotaviva/"
+PATH = "/"  # GlassFish Embedded deploys a single application at the root
 
 
 def base(node):
@@ -99,7 +99,7 @@ def main():
         assert len(board) == 20
     assert [m["home"] for m in boards[0]] == [m["home"] for m in boards[1]], "the nodes disagree"
 
-    for resource in re.findall(r'(?:src|href)="(/quotaviva/jakarta\.faces\.resource/[^"]+)"', page):
+    for resource in re.findall(r'(?:src|href)="(/jakarta\.faces\.resource/[^"]+)"', page):
         fetch(A, path=html.unescape(resource))
     print("end-to-end checks passed")
 

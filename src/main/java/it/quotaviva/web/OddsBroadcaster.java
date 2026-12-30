@@ -4,14 +4,13 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import jakarta.annotation.PreDestroy;
-import jakarta.annotation.Resource;
-import jakarta.enterprise.concurrent.ManagedScheduledExecutorService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.Startup;
@@ -33,19 +32,21 @@ public class OddsBroadcaster {
     @Inject
     private OddsFeed feed;
 
-    @Resource
-    private ManagedScheduledExecutorService scheduler;
-
-    private ScheduledFuture<?> ticker;
+    /**
+     * A plain thread, not a managed executor: the tick only reads computed data and needs no container
+     * context, and GlassFish Embedded Web could not look up the default managed executor.
+     */
+    private ScheduledExecutorService scheduler;
 
     void start(@Observes Startup startup) {
-        ticker = scheduler.scheduleAtFixedRate(this::tick, 1, 1, TimeUnit.SECONDS);
+        scheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("odds-push").factory());
+        scheduler.scheduleAtFixedRate(this::tick, 1, 1, TimeUnit.SECONDS);
     }
 
     @PreDestroy
     void stop() {
-        if (ticker != null) {
-            ticker.cancel(false);
+        if (scheduler != null) {
+            scheduler.shutdownNow();
         }
     }
 

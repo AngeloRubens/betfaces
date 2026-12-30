@@ -36,9 +36,9 @@ start() {
         echo $! >"$HOME_DIR/node-$port.pid"
     done
     for port in 8080 9080; do
-        curl -fsS --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:$port/quotaviva/" \
+        curl -fsS --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:$port/" \
             || { echo "node on $port did not start, see $HOME_DIR/node-$port.log" >&2; return 1; }
-        echo "http://localhost:$port/quotaviva/"
+        echo "http://localhost:$port/"
     done
 }
 
