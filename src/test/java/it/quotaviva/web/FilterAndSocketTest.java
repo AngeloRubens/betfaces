@@ -3,6 +3,7 @@ package it.quotaviva.web;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,6 +22,9 @@ import jakarta.websocket.RemoteEndpoint;
 import jakarta.websocket.SendHandler;
 import jakarta.websocket.SendResult;
 import jakarta.websocket.Session;
+
+import org.junit.jupiter.api.Test;
+
 import it.quotaviva.bet.Bet;
 import it.quotaviva.bet.BettingService;
 import it.quotaviva.bet.InMemoryBetStore;
@@ -27,8 +32,6 @@ import it.quotaviva.feed.Match;
 import it.quotaviva.feed.OddsFeed;
 import it.quotaviva.feed.Selection;
 import it.quotaviva.feed.SimulatedFeed;
-
-import org.junit.jupiter.api.Test;
 
 class FilterAndSocketTest {
 
@@ -42,7 +45,8 @@ class FilterAndSocketTest {
             @Override public List<Match> matches(Instant at) { return List.of(match("0-1", at).orElseThrow()); }
             @Override public Optional<Match> match(String id, Instant at) {
                 int price = at.isAfter(start) ? laterPrice : 200;
-                return Optional.of(new Match(id, 0, "a", "b", 1, 0, 0, false, false, Map.of(Selection.HOME, price, Selection.AWAY, price)));
+                Map<Selection, Integer> prices = Map.of(Selection.HOME, price, Selection.AWAY, price);
+                return Optional.of(new Match(id, 0, "a", "b", 1, 0, 0, false, false, prices));
             }
         };
         return new BettingService(feed, new InMemoryBetStore(clock, Duration.ofHours(1), 10), clock);
@@ -95,7 +99,10 @@ class FilterAndSocketTest {
         });
         HttpServletResponse response = proxy(HttpServletResponse.class, (name, args) -> {
             if (name.equals("sendError")) status[0] = (Integer) args[0];
-            if (name.equals("addHeader") && "Set-Cookie".equals(args[0])) { issued = new Cookie("x", "y"); issued.setSecure(args[1].toString().contains("; Secure")); }
+            if (name.equals("addHeader") && "Set-Cookie".equals(args[0])) {
+                issued = new Cookie("x", "y");
+                issued.setSecure(args[1].toString().contains("; Secure"));
+            }
             return null;
         });
         filter.doFilter(request, response, (q, r) -> status[0] = 0);
@@ -103,7 +110,8 @@ class FilterAndSocketTest {
     }
 
     private static <T> T proxy(Class<T> type, java.util.function.BiFunction<String, Object[], Object> answer) {
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (p, m, a) -> answer.apply(m.getName(), a)));
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (p, m, a) -> answer.apply(m.getName(), a)));
     }
 
     @Test
@@ -112,9 +120,12 @@ class FilterAndSocketTest {
         assertEquals(405, filter("GET", "/", Map.of(), "stateless"));
         assertEquals(405, filter("HEAD", "/", Map.of(), "stateless"));
         assertEquals(403, filter("POST", "/", Map.of("Host", "h"), "stateless"));
-        assertEquals(403, filter("POST", "/", Map.of("Host", "h", "Origin", "http://evil", "Sec-Fetch-Site", "cross-site"), "stateless"));
-        assertEquals(403, filter("POST", "/", Map.of("Host", "h", "Origin", "http://a.h", "Sec-Fetch-Site", "same-site"), "stateless"));
-        assertEquals(0, filter("POST", "/", Map.of("Host", "backend", "Origin", "https://h", "Sec-Fetch-Site", "same-origin"), "stateless"));
+        assertEquals(403, filter("POST", "/",
+                Map.of("Host", "h", "Origin", "http://evil", "Sec-Fetch-Site", "cross-site"), "stateless"));
+        assertEquals(403, filter("POST", "/",
+                Map.of("Host", "h", "Origin", "http://a.h", "Sec-Fetch-Site", "same-site"), "stateless"));
+        assertEquals(0, filter("POST", "/",
+                Map.of("Host", "backend", "Origin", "https://h", "Sec-Fetch-Site", "same-origin"), "stateless"));
         assertEquals(0, filter("POST", "/", Map.of("Host", "h", "Origin", "http://h"), "stateless"));
     }
 
@@ -128,7 +139,8 @@ class FilterAndSocketTest {
 
     @Test
     void aPathThatClimbsOutIsNotAnonymous() {
-        for (String path : List.of("/ws/../index.xhtml", "/ws/%2e%2E/index.xhtml", "/ws/x/..;a=b/../index.xhtml", "/jakarta.faces.resource/../index.xhtml")) {
+        for (String path : List.of("/ws/../index.xhtml", "/ws/%2e%2E/index.xhtml", "/ws/x/..;a=b/../index.xhtml",
+                "/jakarta.faces.resource/../index.xhtml")) {
             assertFalse(IdentityFilter.isAnonymous(path), path);
         }
     }
@@ -161,7 +173,8 @@ class FilterAndSocketTest {
             if (name.equals("sendText")) ((SendHandler) args[1]).onResult(new SendResult(new java.util.concurrent.TimeoutException()));
             return null;
         });
-        Session session = (Session) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Session.class}, (p, m, a) -> switch (m.getName()) {
+        Session session = (Session) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {Session.class}, (p, m, a) -> switch (m.getName()) {
             case "isOpen" -> closed[0] == 0;
             case "getAsyncRemote" -> async;
             case "hashCode" -> 1;

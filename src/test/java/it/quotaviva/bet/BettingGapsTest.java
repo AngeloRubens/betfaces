@@ -3,17 +3,19 @@ package it.quotaviva.bet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+
+import org.junit.jupiter.api.Test;
+
 import it.quotaviva.feed.Match;
 import it.quotaviva.feed.Selection;
 import it.quotaviva.feed.SimulatedFeed;
-
-import org.junit.jupiter.api.Test;
 
 class BettingGapsTest {
     private final InMemoryBetStoreTest.MutableClock clock = new InMemoryBetStoreTest.MutableClock();

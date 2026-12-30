@@ -96,7 +96,7 @@ def main():
     mine = [c for c in cookies if c.startswith("qv_id=")]
     assert mine, "no identity cookie in %r, page starts %r" % (cookies, page[:300])
     cookie = mine[0].split(";")[0]
-    assert "HttpOnly" in mine[0]
+    assert "HttpOnly" in mine[0] and "SameSite=Lax" in mine[0], mine[0]
 
     _, again = fetch(B, cookie)
     assert not any(c.startswith("qv_id=") for c in again), \
@@ -138,6 +138,8 @@ def main():
         request = urllib.request.Request(base(A) + path, headers={"Accept-Encoding": "gzip"})
         with urllib.request.urlopen(request, timeout=30) as response:
             encodings[path.split("?")[0]] = response.headers.get("Content-Encoding")
+            vary = ",".join(response.headers.get_all("Vary") or []).lower()
+            assert "accept-encoding" in vary, "%s has no Vary: Accept-Encoding: %r" % (path, vary)
             body = gzip.decompress(response.read())
             assert not body.startswith(b"\x1f\x8b"), "%s is compressed twice" % path
     assert set(encodings.values()) == {"gzip"}, "not everything is compressed: %s" % encodings

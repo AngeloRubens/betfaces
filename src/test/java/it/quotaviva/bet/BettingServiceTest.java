@@ -9,11 +9,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.Test;
+
 import it.quotaviva.feed.Match;
 import it.quotaviva.feed.OddsFeed;
 import it.quotaviva.feed.Selection;
-
-import org.junit.jupiter.api.Test;
 
 class BettingServiceTest {
 

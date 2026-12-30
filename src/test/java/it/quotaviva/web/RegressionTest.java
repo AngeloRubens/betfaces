@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -23,10 +24,14 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+
 import jakarta.websocket.RemoteEndpoint;
 import jakarta.websocket.SendHandler;
 import jakarta.websocket.SendResult;
 import jakarta.websocket.Session;
+
+import org.junit.jupiter.api.Test;
+
 import it.quotaviva.bet.Bet;
 import it.quotaviva.bet.BetStore;
 import it.quotaviva.bet.BettingService;
@@ -34,8 +39,6 @@ import it.quotaviva.bet.InMemoryBetStore;
 import it.quotaviva.feed.Match;
 import it.quotaviva.feed.Selection;
 import it.quotaviva.feed.SimulatedFeed;
-
-import org.junit.jupiter.api.Test;
 
 class RegressionTest {
 

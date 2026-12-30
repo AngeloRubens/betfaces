@@ -15,7 +15,8 @@ driver = webdriver.Chrome(options=options)
 
 
 def text(selector):
-    return driver.find_element(By.CSS_SELECTOR, selector).text
+    # In one step: the poll may replace the element between finding it and reading it.
+    return driver.execute_script("return document.querySelector(arguments[0]).innerText", selector)
 
 
 js = driver.execute_script
@@ -66,13 +67,19 @@ try:
     for attempt in range(12):
         time.sleep(3)
         first, second = js(PICK)
-        js("arguments[0].click()", first)
+        js("window.quotavivaClear(document.getElementById('key').value); arguments[0].click()", first)
+        if not js("return document.getElementById('key').value"):
+            continue  # the first price closed in the meantime
         wanted = js("return document.getElementById('matchId').value + ' ' + document.getElementById('selection').value")
         wanted_text = text("#slipText").rsplit(" a ", 1)[0]
         count = js(BETS)
         js("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Gioca')).click()")
         time.sleep(0.2)
+        ours = js("return document.getElementById('key').value")
         js("arguments[0].click()", second)
+        if js("return document.getElementById('key').value") == ours:
+            time.sleep(6)
+            continue  # the second price closed in the meantime: nothing newer was chosen
         chosen = text("#slipText")
         time.sleep(6)
         if js(BETS) == count:
