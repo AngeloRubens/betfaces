@@ -14,7 +14,7 @@ import it.quotaviva.feed.*;
 
 import org.junit.jupiter.api.Test;
 
-class ReviewFindingsTest {
+class RegressionTest {
 
     static final class Ticking extends Clock {
         volatile Instant now = Instant.parse("2026-01-01T12:00:00Z");
