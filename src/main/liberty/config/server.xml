@@ -9,6 +9,9 @@
     </featureManager>
 
     <variable name="http.port" defaultValue="8080"/>
-    <httpEndpoint id="defaultHttpEndpoint" host="*" httpPort="${http.port}" httpsPort="-1"/>
+    <!-- On Liberty the OmniFaces filter compressed resources but not Faces pages. -->
+    <httpEndpoint id="defaultHttpEndpoint" host="*" httpPort="${http.port}" httpsPort="-1">
+        <compression/>
+    </httpEndpoint>
     <webApplication location="quotaviva.war" contextRoot="/"/>
 </server>
