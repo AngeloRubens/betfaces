@@ -5,9 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  build-and-run:
+  runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [glassfish, liberty, quarkus]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -19,43 +23,48 @@ jobs:
         run: python3 -I scripts/tokens.py --check
       - name: Build and unit tests
         run: mvn -B -ntp verify
-      - name: PrimeFaces design tokens, for Figma
+      - name: Start two nodes
         run: |
-          version=$(sed -n 's:.*<primefaces.version>\(.*\)</primefaces.version>.*:\1:p' pom.xml)
-          curl -fsS -o target/primefaces-tokens.zip "https://repo1.maven.org/maven2/org/primefaces/primefaces/$version/primefaces-$version-tokens.zip"
-      - name: Start two nodes on GlassFish Embedded
-        run: |
-          scripts/glassfish.sh setup
-          scripts/glassfish.sh start
+          scripts/${{ matrix.runtime }}.sh setup
+          scripts/${{ matrix.runtime }}.sh start
       - name: End-to-end checks
         run: python3 -I scripts/e2e.py
-      - name: The bundled Mojarra is in use and no session was created
-        run: |
-          version=$(sed -n 's:.*<mojarra.version>\(.*\)</mojarra.version>.*:\1:p' pom.xml)
-          for log in .glassfish/node-*.log; do
-            grep -q "Mojarra $version" "$log" || { echo "$log: Mojarra $version not loaded"; grep -i mojarra "$log"; exit 1; }
-            # A negated grep would not stop bash -e.
-            if grep -qE "An HttpSession was (created|requested)" "$log"; then echo "$log: a session"; exit 1; fi
-          done
       - name: Play the page in a real browser
         run: |
           python3 -m venv target/venv
           target/venv/bin/pip install -q selenium
           target/venv/bin/python -I scripts/browser.py
+      - name: Stop and collect logs
+        if: always()
+        run: scripts/${{ matrix.runtime }}.sh stop
+      - name: No session was created, and the expected Faces implementation ran
+        run: |
+          version=$(sed -n 's:.*<mojarra.version>\(.*\)</mojarra.version>.*:\1:p' pom.xml)
+          case ${{ matrix.runtime }} in
+            quarkus) faces=MyFaces ;;
+            *) faces="Mojarra $version" ;;
+          esac
+          for log in .${{ matrix.runtime }}/node-*.log; do
+            grep -q "$faces" "$log" || { echo "$log: $faces not found"; grep -iE 'mojarra|myfaces' "$log"; exit 1; }
+            # A negated grep would not stop bash -e.
+            if grep -qE "An HttpSession was (created|requested)" "$log"; then echo "$log: a session"; exit 1; fi
+          done
       - name: Server logs
         if: failure()
-        run: tail -n 150 .glassfish/node-*.log || true
+        run: tail -n 150 .${{ matrix.runtime }}/node-*.log || true
+      - name: PrimeFaces design tokens, for Figma
+        if: matrix.runtime == 'glassfish'
+        run: |
+          version=$(sed -n 's:.*<primefaces.version>\(.*\)</primefaces.version>.*:\1:p' pom.xml)
+          curl -fsS -o target/primefaces-tokens.zip "https://repo1.maven.org/maven2/org/primefaces/primefaces/$version/primefaces-$version-tokens.zip"
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: quotaviva
+          name: quotaviva-${{ matrix.runtime }}
           path: |
             board.png
             target/quotaviva.war
             target/primefaces-tokens.zip
             design/quotaviva.tokens.json
-            .glassfish/node-*.log
+            .${{ matrix.runtime }}/node-*.log
           include-hidden-files: true
-      - name: Stop
-        if: always()
-        run: scripts/glassfish.sh stop
