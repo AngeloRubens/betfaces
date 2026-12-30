@@ -88,7 +88,7 @@ def main():
         if "Giocata ricevuta" in reply:
             break
     else:
-        sys.exit("no bet was accepted by node B:\n" + reply[:3000])
+        sys.exit("no bet was accepted by node B, sent %r:\n%s" % (slip(page), reply[:3000]))
     assert "990 gettoni" in reply, reply[:3000]
 
     try:
