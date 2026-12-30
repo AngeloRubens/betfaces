@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end checks against two running nodes. Standard library only."""
-import base64, html, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, gzip, html, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 
 A, B = ("localhost", 8080), ("localhost", 9080)
 PATH = "/"  # GlassFish Embedded deploys a single application at the root
@@ -137,6 +137,8 @@ def main():
         request = urllib.request.Request(base(A) + path, headers={"Accept-Encoding": "gzip"})
         with urllib.request.urlopen(request, timeout=30) as response:
             encodings[path.split("?")[0]] = response.headers.get("Content-Encoding")
+            body = gzip.decompress(response.read())
+            assert not body.startswith(b"\x1f\x8b"), "%s is compressed twice" % path
     assert set(encodings.values()) == {"gzip"}, "not everything is compressed: %s" % encodings
 
     try:
