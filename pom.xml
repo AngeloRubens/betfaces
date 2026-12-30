@@ -26,17 +26,12 @@
             <version>11.0.0</version>
             <scope>provided</scope>
         </dependency>
-        <!-- Bundled so that the WAR, not the server, decides the Faces version: see glassfish-web.xml. -->
+        <!-- Compile time only: scripts/swap-mojarra.py puts this version inside the server. -->
         <dependency>
             <groupId>org.glassfish</groupId>
             <artifactId>jakarta.faces</artifactId>
             <version>${mojarra.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>*</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.primefaces</groupId>

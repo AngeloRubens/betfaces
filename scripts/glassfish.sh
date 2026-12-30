@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 
 version() { sed -n "s:.*<$1>\(.*\)</$1>.*:\1:p" pom.xml | head -1; }
 GF_VERSION=$(version glassfish.version)
+MOJARRA=$(version mojarra.version)
 HOME_DIR=${GLASSFISH_DIR:-$PWD/.glassfish}
 CENTRAL=https://repo1.maven.org/maven2
 SNAPSHOTS=https://central.sonatype.com/repository/maven-snapshots
@@ -22,8 +23,10 @@ import sys, xml.etree.ElementTree as E
 print(next(s.findtext("value") for s in E.parse(sys.stdin).getroot().iter("snapshotVersion")
            if s.findtext("extension") == "jar" and not s.findtext("classifier")))')
     fi
-    echo "GlassFish Embedded $file"
+    echo "GlassFish Embedded $file, Mojarra $MOJARRA"
     curl -fsS -o "$HOME_DIR/glassfish.jar" "$base/glassfish-embedded-web-$file.jar"
+    curl -fsS -o "$HOME_DIR/mojarra.jar" "$CENTRAL/org/glassfish/jakarta.faces/$MOJARRA/jakarta.faces-$MOJARRA.jar"
+    python3 -I scripts/swap-mojarra.py "$HOME_DIR/glassfish.jar" "$HOME_DIR/mojarra.jar"
 }
 
 start() {

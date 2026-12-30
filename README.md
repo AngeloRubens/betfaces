@@ -6,7 +6,7 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | Componente | Versione |
 |---|---|
 | GlassFish Embedded (web) | 8.0.6-SNAPSHOT |
-| Mojarra | 4.1.24, dentro il WAR |
+| Mojarra | 4.1.24, sostituita nel JAR del server (`scripts/swap-mojarra.py`) |
 | PrimeFaces | 17.0.0-M3 |
 | OmniFaces | 5.6.1 |
 
