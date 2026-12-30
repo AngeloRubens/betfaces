@@ -115,11 +115,13 @@ def main():
     except urllib.error.HTTPError as error:
         assert error.code == 405, error.code
 
-    for path in (PATH, PATH + "index.xhtml"):
+    resource = html.unescape(re.search(r'href="(/jakarta\.faces\.resource/theme\.css[^"]*)"', page).group(1))
+    encodings = {}
+    for path in (PATH, PATH + "index.xhtml", resource):
         request = urllib.request.Request(base(A) + path, headers={"Accept-Encoding": "gzip"})
         with urllib.request.urlopen(request, timeout=30) as response:
-            assert response.headers.get("Content-Encoding") == "gzip", \
-                "%s is not compressed: %s" % (path, dict(response.headers))
+            encodings[path.split("?")[0]] = response.headers.get("Content-Encoding")
+    assert set(encodings.values()) == {"gzip"}, "not everything is compressed: %s" % encodings
 
     try:
         fetch(B, cookie, slip(page), origin="http://evil.example")

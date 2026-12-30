@@ -7,6 +7,11 @@
         <param-name>jakarta.faces.PROJECT_STAGE</param-name>
         <param-value>Production</param-value>
     </context-param>
+    <!-- MyFaces (Quarkus) keeps a flash scope with its own cookie; nothing here uses it. -->
+    <context-param>
+        <param-name>org.apache.myfaces.FLASH_SCOPE_DISABLED</param-name>
+        <param-value>true</param-value>
+    </context-param>
     <context-param>
         <param-name>primefaces.THEME</param-name>
         <param-value>aura</param-value>
