@@ -1,0 +1,22 @@
+{
+  "$description": "Quotaviva brand tokens (W3C Design Tokens), layered over the PrimeFaces 17 Aura preset. Import into Figma with Tokens Studio, after PrimeFaces' own aura.dark.tokens.json.",
+  "primary": {
+    "base": { "$type": "color", "$value": "#12b76a" }
+  },
+  "border": {
+    "radius": {
+      "md": { "$type": "dimension", "$value": { "value": 8, "unit": "px" } }
+    }
+  },
+  "quotaviva": {
+    "odds": {
+      "color": { "$type": "color", "$value": "#ffd84d" },
+      "up": { "$type": "color", "$value": "#1b7f4b" },
+      "down": { "$type": "color", "$value": "#9b2c2c" }
+    },
+    "header": {
+      "background": { "$type": "color", "$value": "#0b5d3b" },
+      "color": { "$type": "color", "$value": "#ffffff" }
+    }
+  }
+}

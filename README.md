@@ -20,6 +20,18 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 - Schedina nel browser; il server ricontrolla la quota e la ricontrolla dopo 4 secondi di attesa.
 - Saldo e giocate dietro l'interfaccia `BetStore`, con operazioni atomiche e chiave di idempotenza.
 
+## Stile e Figma
+
+PrimeFaces 17 usa design token (variabili CSS). Quelli del marchio stanno in
+`design/quotaviva.tokens.json`, formato W3C Design Tokens:
+
+1. In Figma, con Tokens Studio, importa `aura.dark.tokens.json` (nell'artefatto della CI, dentro
+   `primefaces-tokens.zip`) e poi `design/quotaviva.tokens.json`.
+2. Dopo una modifica, riporta il JSON nel repository ed esegui `scripts/tokens.py`: rigenera
+   `tokens.css`. La CI fallisce se i due file non corrispondono.
+
+Il configuratore di temi nella pagina cambia preset, schema chiaro/scuro e densità solo nel browser.
+
 ## Limiti attuali
 
 - `InMemoryBetStore` è locale al nodo: saldo e giocate **non** si spostano tra nodi e si perdono al

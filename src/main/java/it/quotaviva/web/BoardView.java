@@ -86,6 +86,16 @@ public class BoardView {
         };
     }
 
+    public String severity(Bet.Status value) {
+        return switch (value) {
+            case PENDING -> "warn";
+            case ACCEPTED -> "info";
+            case REJECTED -> "secondary";
+            case WON -> "success";
+            case LOST -> "danger";
+        };
+    }
+
     public void place() {
         BettingService.Result result = services.betting().place(user(), key, matchId, parse(selection), odds,
                 stake == null ? 0 : stake);

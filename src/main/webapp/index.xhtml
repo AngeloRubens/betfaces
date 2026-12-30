@@ -5,11 +5,13 @@
       xmlns:h="jakarta.faces.html"
       xmlns:ui="jakarta.faces.facelets"
       xmlns:a="jakarta.faces.passthrough"
-      xmlns:p="primefaces" lang="it">
+      xmlns:p="primefaces"
+      xmlns:pc="jakarta.faces.composite/primefaces" lang="it" data-p-density="compact">
 <f:view transient="true" contentType="text/html">
     <h:head>
         <title>Quotaviva — demo con gettoni senza valore</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <h:outputStylesheet library="app" name="tokens.css"/>
         <h:outputStylesheet library="app" name="app.css"/>
     </h:head>
     <h:body>
@@ -36,7 +38,7 @@
                                 <td class="score">#{m.homeGoals} - #{m.awayGoals}</td>
                                 <ui:repeat value="#{board.selections}" var="s">
                                     <td>
-                                        <button type="button" class="price" a:data-selection="#{s}"
+                                        <button type="button" class="price p-button p-component p-button-secondary" a:data-selection="#{s}"
                                                 a:data-odds="#{m.odds[s]}"
                                                 disabled="#{empty m.odds[s] ? 'disabled' : null}">#{board.price(m.odds[s])}</button>
                                     </td>
@@ -48,30 +50,39 @@
             </section>
 
             <aside>
-                <h:form id="slip" prependId="false">
-                    <h2>Schedina</h2>
-                    <p id="slipText">Scegli una quota.</p>
-                    <h:inputHidden id="key" value="#{board.key}"/>
-                    <h:inputHidden id="matchId" value="#{board.matchId}"/>
-                    <h:inputHidden id="selection" value="#{board.selection}"/>
-                    <h:inputHidden id="odds" value="#{board.odds}"/>
-                    <p:inputNumber id="stake" value="#{board.stake}" minValue="1" maxValue="500"
-                                   decimalPlaces="0"/>
-                    <p:commandButton value="Gioca" action="#{board.place}" process="@form"
-                                     update="messages :account:wallet"/>
-                </h:form>
+                <p:card header="Schedina">
+                    <h:form id="slip" prependId="false">
+                        <p id="slipText">Scegli una quota.</p>
+                        <h:inputHidden id="key" value="#{board.key}"/>
+                        <h:inputHidden id="matchId" value="#{board.matchId}"/>
+                        <h:inputHidden id="selection" value="#{board.selection}"/>
+                        <h:inputHidden id="odds" value="#{board.odds}"/>
+                        <div class="stake">
+                            <p:inputNumber id="stake" value="#{board.stake}" minValue="1" maxValue="500"
+                                           decimalPlaces="0"/>
+                            <p:commandButton value="Gioca" action="#{board.place}" process="@form"
+                                             update="messages :account:wallet"/>
+                        </div>
+                    </h:form>
+                </p:card>
                 <p:messages id="messages"/>
                 <h:form id="account">
                     <p:outputPanel id="wallet">
-                        <h2>Saldo: #{board.balance} gettoni</h2>
-                        <ul class="bets">
-                            <ui:repeat value="#{board.bets}" var="b">
-                                <li>#{b.label} — #{board.label(b.selection)} a #{board.price(b.odds)},
-                                    #{b.stake} gettoni: <em>#{board.status(b.status)}</em></li>
-                            </ui:repeat>
-                        </ul>
+                        <p:card header="Saldo: #{board.balance} gettoni">
+                            <ul class="bets">
+                                <ui:repeat value="#{board.bets}" var="b">
+                                    <li>#{b.label} — #{board.label(b.selection)} a #{board.price(b.odds)},
+                                        #{b.stake} gettoni
+                                        <p:tag value="#{board.status(b.status)}" severity="#{board.severity(b.status)}"/></li>
+                                </ui:repeat>
+                            </ul>
+                        </p:card>
                     </p:outputPanel>
                     <p:poll interval="2" process="@this" update="wallet" global="false"/>
+                </h:form>
+                <!-- PrimeFaces 17 theme settings: kept in the browser, nothing on the server. -->
+                <h:form id="theme" prependId="false">
+                    <pc:themeConfigurator/>
                 </h:form>
             </aside>
         </main>

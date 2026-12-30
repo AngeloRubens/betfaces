@@ -15,8 +15,14 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Figma tokens and CSS agree
+        run: python3 -I scripts/tokens.py --check
       - name: Build and unit tests
         run: mvn -B -ntp verify
+      - name: PrimeFaces design tokens, for Figma
+        run: |
+          version=$(sed -n 's:.*<primefaces.version>\(.*\)</primefaces.version>.*:\1:p' pom.xml)
+          curl -fsS -o target/primefaces-tokens.zip "https://repo1.maven.org/maven2/org/primefaces/primefaces/$version/primefaces-$version-tokens.zip"
       - name: Start two nodes on GlassFish Embedded
         run: |
           scripts/glassfish.sh setup
@@ -42,6 +48,8 @@ jobs:
           path: |
             board.png
             target/quotaviva.war
+            target/primefaces-tokens.zip
+            design/quotaviva.tokens.json
             .glassfish/node-*.log
           include-hidden-files: true
       - name: Stop
