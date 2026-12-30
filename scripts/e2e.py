@@ -42,6 +42,7 @@ def slip(page):
     submit = play.group(1)
     # Ask for exactly what the browser would: the ids in the button's own PrimeFaces.ab call.
     render = re.search(r'\bu:"([^"]+)"', html.unescape(play.group(2))).group(1)
+    render = " ".join(re.split(r"[ ,]+", render))  # as PrimeFaces' own script does before sending
     stake = next(n for n in fields if n.startswith("stake") and n.endswith("_input"))
     fields.update({
         "key": str(uuid.uuid4()), "matchId": button.group(1), "selection": button.group(2), "odds": button.group(3),
@@ -88,7 +89,7 @@ def main():
         if "Giocata ricevuta" in reply:
             break
     else:
-        sys.exit("no bet was accepted by node B, sent %r:\n%s" % (slip(page), reply[:3000]))
+        sys.exit("no bet was accepted by node B:\n" + reply[:3000])
     assert "990 gettoni" in reply, reply[:3000]
 
     try:
