@@ -23,7 +23,8 @@
     </filter>
     <filter-mapping>
         <filter-name>compression</filter-name>
-        <servlet-name>Faces</servlet-name>
+        <!-- By path, not by servlet name: each runtime names the Faces servlet its own way. -->
+        <url-pattern>/*</url-pattern>
     </filter-mapping>
     <servlet>
         <servlet-name>Faces</servlet-name>

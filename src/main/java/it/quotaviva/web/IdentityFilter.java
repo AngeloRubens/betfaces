@@ -18,7 +18,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * Rejects cross-site state changes, then puts the user id on the request, issuing the signed cookie
  * on a first visit. A transient view carries no CSRF token, so the origin check is the defence.
  */
-@WebFilter("*.xhtml")
+// Not "*.xhtml": on Open Liberty that pattern does not match "/" when it serves the welcome page.
+@WebFilter("/*")
 public class IdentityFilter extends HttpFilter {
 
     private static final long serialVersionUID = 1L;
@@ -31,6 +32,10 @@ public class IdentityFilter extends HttpFilter {
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
+        if (isAnonymous(request.getRequestURI().substring(request.getContextPath().length()))) {
+            chain.doFilter(request, response);
+            return;
+        }
         boolean safe = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
         if (safe && request.getParameter("jakarta.faces.ViewState") != null) {
             response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Postbacks must use POST");
@@ -59,6 +64,11 @@ public class IdentityFilter extends HttpFilter {
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("X-Frame-Options", "DENY");
         chain.doFilter(request, response);
+    }
+
+    /** Static resources, which must stay cacheable, and the public odds socket need no identity. */
+    static boolean isAnonymous(String path) {
+        return path.startsWith("/jakarta.faces.resource/") || path.startsWith("/ws/");
     }
 
     /** True when the Origin header names the very host this request was sent to. */

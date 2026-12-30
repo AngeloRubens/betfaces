@@ -10,6 +10,16 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | PrimeFaces | 17.0.0-M3 |
 | OmniFaces | 5.6.1 |
 
+## Runtime
+
+Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
+
+| Runtime | Faces | Avvio |
+|---|---|---|
+| GlassFish Embedded Web 8.0.6-SNAPSHOT | Mojarra 4.1.24 | `scripts/glassfish.sh` |
+| Open Liberty 26.0.0.11 | Mojarra 4.1.24 | `scripts/liberty.sh` |
+| Quarkus 3.40 (`quarkus/pom.xml`) | MyFaces: Quarkus non supporta Mojarra | `scripts/quarkus.sh` |
+
 ## Come è fatta
 
 - Vista transient, bean solo `@RequestScoped` e `@ApplicationScoped`, `NoSessionFilter` che fa fallire

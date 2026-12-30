@@ -265,6 +265,15 @@ class RegressionTest {
     }
 
     @Test
+    void onlyResourcesAndTheSocketSkipTheIdentity() {
+        assertTrue(IdentityFilter.isAnonymous("/jakarta.faces.resource/theme.css.xhtml"));
+        assertTrue(IdentityFilter.isAnonymous("/ws/odds"));
+        for (String page : new String[] {"", "/", "/index.xhtml"}) {
+            assertFalse(IdentityFilter.isAnonymous(page), page);
+        }
+    }
+
+    @Test
     void theDefaultPortIsTheSameOrigin() {
         assertTrue(IdentityFilter.sameOrigin("https://example.com", "example.com:443"));
         assertTrue(IdentityFilter.sameOrigin("http://example.com", "example.com:80"));
