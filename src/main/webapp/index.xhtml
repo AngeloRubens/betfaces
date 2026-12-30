@@ -58,7 +58,7 @@
                     <p:inputNumber id="stake" value="#{board.stake}" minValue="1" maxValue="500"
                                    decimalPlaces="0"/>
                     <p:commandButton value="Gioca" action="#{board.place}" process="@form"
-                                     update="messages wallet"/>
+                                     update="messages :account:wallet"/>
                 </h:form>
                 <p:messages id="messages"/>
                 <h:form id="account">
