@@ -43,7 +43,7 @@ def main():
     reply, cookies = e2e.wallet(EDGE, None, page)
     assert e2e.t("wallet.title", 1000) in reply and any(c.startswith("bf_id=") for c in cookies), "a newcomer got a used wallet"
     # Not the balance: the bet may have been refused after its delay, and the tokens given back.
-    assert 'data-key="%s"' % bet["key"] in e2e.wallet(EDGE, player, page)[0], "the player lost their wallet behind the cache"
+    assert 'data-key="%s"' % bet["slip:key"] in e2e.wallet(EDGE, player, page)[0], "the player lost their wallet behind the cache"
     themed, _ = get("primefaces.theme=lara")
     assert "ln=primefaces-lara" in themed, "the chosen preset is lost behind the cache"
     assert "ln=primefaces-lara" not in get(None)[0], "one visitor's preset is in the shared page"
