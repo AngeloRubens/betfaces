@@ -10,13 +10,17 @@ import java.util.stream.IntStream;
 
 /**
  * Invented matches computed purely from a seed and the clock: no thread, no memory, no coordination.
- * One match minute lasts {@value #SECONDS_PER_MINUTE} seconds, so a match is over in six minutes and
- * its slot starts another after a one minute break.
+ * One football minute lasts {@value #SECONDS_PER_MINUTE} seconds; whatever the sport, a match is over in
+ * six minutes and its slot starts another after a one minute break. The first slots are football, then
+ * tennis, then basketball.
  */
 public final class SimulatedFeed implements OddsFeed {
 
     static final int SECONDS_PER_MINUTE = 4;
     static final int FULL_TIME = 90;
+    /** A basketball match is played in this many stretches, of the length of a football minute. */
+    static final int STEPS = 90;
+    public static final int QUARTER = 23;
     static final int CYCLE_SECONDS = FULL_TIME * SECONDS_PER_MINUTE + 60;
     /** Match minutes during which betting stays closed after a goal. */
     static final int SUSPENSION = 2;
@@ -33,14 +37,23 @@ public final class SimulatedFeed implements OddsFeed {
     }
 
     private final long seed;
+    private final int football;
+    private final int tennis;
     private final int slots;
 
-    public SimulatedFeed(long seed, int slots) {
-        if (slots < 1) {
-            throw new IllegalArgumentException("slots must be positive: " + slots);
+    /** Football only. */
+    public SimulatedFeed(long seed, int football) {
+        this(seed, football, 0, 0);
+    }
+
+    public SimulatedFeed(long seed, int football, int tennis, int basketball) {
+        if (football < 0 || tennis < 0 || basketball < 0 || football + tennis + basketball < 1) {
+            throw new IllegalArgumentException("slots must be positive: " + football + ", " + tennis + ", " + basketball);
         }
         this.seed = seed;
-        this.slots = slots;
+        this.football = football;
+        this.tennis = tennis;
+        this.slots = football + tennis + basketball;
     }
 
     @Override
@@ -80,14 +93,22 @@ public final class SimulatedFeed implements OddsFeed {
 
     private Match snapshot(int slot, long round, long second) {
         SplittableRandom random = new SplittableRandom(new SplittableRandom(seed ^ (round * 0x9E3779B97F4A7C15L + slot)).nextLong());
+        String id = slot + "-" + round;
+        long elapsed = second - (round * CYCLE_SECONDS - offset(slot));
+        if (slot >= football + tennis) {
+            int step = (int) Math.clamp(elapsed / SECONDS_PER_MINUTE, 0, STEPS);
+            return Basketball.snapshot(id, slot, random, step, CITIES);
+        }
+        if (slot >= football) {
+            return Tennis.snapshot(id, slot, random, elapsed);
+        }
         int homeTeam = random.nextInt(CITIES.length);
         int awayTeam = (homeTeam + 1 + random.nextInt(CITIES.length - 1)) % CITIES.length;
         // Expected goals over a whole match.
         double homeStrength = 0.8 + random.nextDouble() * 1.2;
         double awayStrength = 0.6 + random.nextDouble() * 1.0;
 
-        long start = round * CYCLE_SECONDS - offset(slot);
-        int minute = (int) Math.clamp((second - start) / SECONDS_PER_MINUTE, 0, FULL_TIME);
+        int minute = (int) Math.clamp(elapsed / SECONDS_PER_MINUTE, 0, FULL_TIME);
         int homeGoals = 0;
         int awayGoals = 0;
         int lastGoal = -SUSPENSION;
@@ -109,7 +130,7 @@ public final class SimulatedFeed implements OddsFeed {
         Map<Selection, Integer> odds = finished || suspended
                 ? Map.of()
                 : odds(homeStrength, awayStrength, FULL_TIME - minute, homeGoals, awayGoals);
-        return new Match(slot + "-" + round, slot, CLUBS[homeTeam % CLUBS.length] + " " + CITIES[homeTeam],
+        return new Match(id, slot, CLUBS[homeTeam % CLUBS.length] + " " + CITIES[homeTeam],
                 CLUBS[awayTeam % CLUBS.length] + " " + CITIES[awayTeam], minute, homeGoals, awayGoals,
                 finished, suspended, odds);
     }
@@ -122,7 +143,7 @@ public final class SimulatedFeed implements OddsFeed {
         Map<Selection, Double> probability = new EnumMap<>(Selection.class);
         for (int h = 0; h < MAX_GOALS; h++) {
             for (int a = 0; a < MAX_GOALS; a++) {
-                for (Selection selection : Selection.values()) {
+                for (Selection selection : Sport.FOOTBALL.selections()) {
                     if (selection.wins(homeGoals + h, awayGoals + a)) {
                         probability.merge(selection, home[h] * away[a], Double::sum);
                     }
@@ -130,14 +151,17 @@ public final class SimulatedFeed implements OddsFeed {
             }
         }
         Map<Selection, Integer> odds = new EnumMap<>(Selection.class);
-        probability.forEach((selection, p) -> {
-            int price = (int) Math.round(100 / (p * MARGIN));
-            // Below 1.01 there is nothing to win, above 100 the market is closed.
-            if (price >= 101 && price <= 10_000) {
-                odds.put(selection, price);
-            }
-        });
+        probability.forEach((selection, p) -> price(odds, selection, p));
         return odds;
+    }
+
+    /** Offers an outcome of this probability, with the bookmaker's margin. */
+    static void price(Map<Selection, Integer> odds, Selection selection, double p) {
+        long price = p > 0 ? Math.round(100 / (p * MARGIN)) : Long.MAX_VALUE;
+        // Below 1.01 there is nothing to win, above 100 the market is closed.
+        if (price >= 101 && price <= 10_000) {
+            odds.put(selection, (int) price);
+        }
     }
 
     private static double[] poisson(double mean) {

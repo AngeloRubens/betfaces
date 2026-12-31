@@ -72,7 +72,7 @@ public final class BettingService {
             }
             int current = match.odds().get(pick.selection());
             changed |= current != pick.odds() && !(takeHigher && current > pick.odds());
-            legs.add(new Leg(match.id(), match.home() + " - " + match.away(), pick.selection(), current));
+            legs.add(new Leg(match.id(), match.home() + " - " + match.away(), pick.selection(), current, match.line()));
         }
         // Never two on the same match: their outcomes are linked. Compared on the feed's own ids,
         // because the client can write one match in several ways ("0-7", "0-07").
@@ -153,7 +153,7 @@ public final class BettingService {
             if (match == null) {
                 open = true;
             }
-            else if (!leg.selection().wins(match.homeGoals(), match.awayGoals())) {
+            else if (!leg.selection().wins(match.homeGoals(), match.awayGoals(), leg.line())) {
                 store.transition(user, bet.key(), Bet.Status.ACCEPTED, Bet.Status.LOST, 0);
                 return;
             }

@@ -73,7 +73,7 @@ def rows_stacked():
         const sides = [...row.querySelectorAll('.side')];
         if (sides.length !== 2) { return true; }
         const boxes = sides.map(side => {
-            const img = side.querySelector('img').getBoundingClientRect(), name = side.querySelector('.name');
+            const img = side.querySelector('img, .avatar').getBoundingClientRect(), name = side.querySelector('.name');
             const text = name.getBoundingClientRect();
             return {img, text, one: name.getClientRects().length === 1 && text.height < 2 * parseFloat(getComputedStyle(name).fontSize)};
         });
@@ -91,11 +91,17 @@ def layout():
     assert text("#chip").startswith(SALDO), "no balance in the top bar: %r" % text("#chip")
     visible = "return [...document.querySelectorAll('.league')].filter(l => !l.hidden).length"
     leagues = js(visible)
-    assert leagues >= 2, leagues
+    assert leagues == 4, leagues
+    assert js("return [...document.querySelectorAll('.sports button')].map(b => b.dataset.sport)") == [
+        "all", "football", "tennis", "basketball"]
     buttons = driver.find_elements(By.CSS_SELECTOR, ".sports button")
     buttons[1].click()
     assert js("return [...document.querySelectorAll('.league')].every(l => l.hidden === (l.dataset.sport !== 'football'))")
     assert buttons[1].get_attribute("aria-pressed") == "true", "the chosen sport is not marked"
+    for button, sport in zip(buttons[2:], ("tennis", "basketball")):
+        button.click()
+        shown = js("return [...document.querySelectorAll('.league')].filter(l => !l.hidden).map(l => l.dataset.sport)")
+        assert shown == [sport], shown
     buttons[0].click()
     assert js(visible) == leagues, "not every sport came back"
     driver.save_screenshot("desktop.png")

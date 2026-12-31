@@ -48,7 +48,7 @@ public class WalletView {
     }
 
     public String leg(Leg leg) {
-        return Texts.get("wallet.leg", leg.label(), Texts.label(leg.selection()), Texts.price(leg.odds()));
+        return Texts.get("wallet.leg", leg.label(), Texts.label(leg.selection(), leg.line()), Texts.price(leg.odds()));
     }
 
     public String accumulator(Bet bet) {

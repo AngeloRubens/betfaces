@@ -5,7 +5,9 @@ import java.util.ResourceBundle;
 
 import it.betfaces.bet.Bet;
 import it.betfaces.bet.BettingService;
+import it.betfaces.feed.Match;
 import it.betfaces.feed.Selection;
+import it.betfaces.feed.SimulatedFeed;
 
 /**
  * The wording of codes and numbers, the same through every way in. The words themselves are in
@@ -37,8 +39,21 @@ public final class Texts {
         return get("status." + value.name());
     }
 
-    public static String label(Selection value) {
-        return get("selection." + value.name());
+    /** The over and under carry their line: a line of 2 reads 2.5. */
+    public static String label(Selection value, int line) {
+        return get("selection." + value.name(), line);
+    }
+
+    /** Where a match has got to: the minute, the set or the quarter. */
+    public static String clock(Match match) {
+        if (match.finished()) {
+            return get("board.finished");
+        }
+        return switch (match.sport()) {
+            case FOOTBALL -> String.valueOf(match.minute());
+            case TENNIS -> get("board.set", match.homeGoals() + match.awayGoals() + 1);
+            case BASKETBALL -> get("board.quarter", Math.min(4, match.minute() / SimulatedFeed.QUARTER + 1));
+        };
     }
 
     /** Odds are kept in hundredths. */

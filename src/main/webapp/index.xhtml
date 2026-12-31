@@ -20,6 +20,8 @@
         <svg class="sprite" aria-hidden="true">
             <symbol id="i-logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#7c5cff"/><path d="M4 19h6l3-9 6 14 3-8h6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-all" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+            <symbol id="i-tennis" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M4.500 5.500c5 3 5 10 0 13M19.500 5.500c-5 3-5 10 0 13"/></g></symbol>
+            <symbol id="i-basketball" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2v20M5 5c4 4 4 10 0 14M19 5c-4 4-4 10 0 14"/></g></symbol>
             <symbol id="i-football" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M12 7.5l4 3-1.5 4.5h-5L8 10.500zM12 7.500V2M16 10.500l5.500-2M14.500 15l3 5M9.500 15l-3 5M8 10.500l-5.500-2"/></g></symbol>
         </svg>
         <header class="top">
@@ -50,33 +52,35 @@
                                         <th class="minute">#{msg['board.minute']}</th>
                                         <th class="teams">#{msg['board.match']}</th>
                                         <th class="score">#{msg['board.score']}</th>
-                                        <ui:repeat id="headings" value="#{g.selections}" var="s"><th class="odd">#{board.label(s)}</th></ui:repeat>
+                                        <ui:repeat id="headings" value="#{g.selections}" var="s"><th class="odd">#{board.column(g.sport, s)}</th></ui:repeat>
                                     </tr>
                                 </thead>
                                 <tbody>
                         <ui:repeat id="matches" value="#{g.matches}" var="m">
-                            <tr data-slot="#{m.slot}" data-id="#{m.id}" data-names="#{m.home} - #{m.away}" data-finished="#{m.finished}">
-                                <td class="minute">#{m.finished ? msg['board.finished'] : m.minute}</td>
+                            <tr data-slot="#{m.slot}" data-sport="#{g.sport}" data-id="#{m.id}" data-names="#{m.home} - #{m.away}" data-finished="#{m.finished}">
+                                <td class="minute">#{board.clock(m)}</td>
                                 <td class="teams">
                                     <div class="names" data-note="#{msg['board.suspended']}">
                                         <ui:repeat id="sides" value="#{board.sides(m)}" var="side">
                                             <div class="side">
-                                                <h:graphicImage library="crests" name="#{board.crest(side.team)}" alt="" styleClass="crest #{side.place}"/>
+                                                <h:graphicImage library="crests" name="#{board.crest(side.team)}" alt="" styleClass="crest #{side.place}" rendered="#{g.sport ne 'tennis'}"/>
+                                                <ui:fragment rendered="#{g.sport eq 'tennis'}"><span class="crest avatar #{side.place}" aria-hidden="true">#{board.initial(side.team)}</span></ui:fragment>
                                                 <span class="name #{side.place}">#{side.team}</span>
                                             </div>
                                         </ui:repeat>
                                     </div>
                                 </td>
-                                <td class="score">#{m.homeGoals} - #{m.awayGoals}</td>
+                                <td class="score"><span class="points">#{m.homeGoals} - #{m.awayGoals}</span><small class="detail">#{m.detail}</small></td>
                                 <ui:repeat id="prices" value="#{g.selections}" var="s">
-                                    <td class="odd" data-label="#{board.label(s)}">
+                                    <td class="odd" data-label="#{board.column(g.sport, s)}">
+                                        <ui:fragment rendered="#{g.sport eq 'basketball' and (s eq 'OVER' or s eq 'UNDER')}"><small class="line">#{m.line}.5</small></ui:fragment>
                                         <!-- Two buttons: MyFaces writes disabled="" for a null value. -->
                                         <ui:fragment rendered="#{not empty m.odds[s]}">
-                                            <button type="button" data-selection="#{s}" data-label="#{board.label(s)}" data-odds="#{m.odds[s]}"
+                                            <button type="button" data-selection="#{s}" data-label="#{board.selection(s, m)}" data-odds="#{m.odds[s]}"
                                                     class="price p-button p-component p-button-secondary"><h:outputText value="#{m.odds[s]}" converter="betfaces.odds"/></button>
                                         </ui:fragment>
                                         <ui:fragment rendered="#{empty m.odds[s]}">
-                                            <button type="button" data-selection="#{s}" data-label="#{board.label(s)}" data-odds="" disabled="disabled"
+                                            <button type="button" data-selection="#{s}" data-label="#{board.selection(s, m)}" data-odds="" disabled="disabled"
                                                     class="price p-button p-component p-button-secondary">#{msg['board.closed']}</button>
                                         </ui:fragment>
                                     </td>
@@ -170,7 +174,6 @@
         </div>
         <!-- The words the script writes, from the same bundle. -->
         <div id="texts" hidden="hidden"
-             data-board-finished="#{msg['board.finished']}"
              data-slip-empty="#{msg['slip.empty']}"
              data-slip-remove="#{msg['slip.remove']}"
              data-slip-finished="#{msg['slip.finished']}"

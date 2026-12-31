@@ -42,12 +42,12 @@ def fetch(node, cookie=None, data=None, origin=None, path=PATH):
         return response.read().decode(), cookies
 
 
-def stable_offers(page):
+def stable_offers(page, sport="football"):
     """(match, selection, odds) for prices unlikely to move: the shortest ones, well before full time."""
     offers = []
     for row in re.findall(r'<tr[^>]* data-id=.*?</tr>', page, re.S):
         minute = re.search(r'class="minute">\s*(\d+)', row)
-        if minute and int(minute.group(1)) < 70:
+        if 'data-sport="%s"' % sport in row and (sport != "football" or minute and int(minute.group(1)) < 70):
             match = re.search(r' data-id="([^"]+)"', row).group(1)
             prices = [(int(o), s) for s, o in re.findall(r'data-selection="(\w+)"[^>]* data-odds="(\d+)"', row)]
             if prices:
@@ -154,9 +154,36 @@ def personal(headers):
     assert "no-store" in cache and "s-maxage" not in cache and "public" not in cache, "a cache may keep it: " + cache
 
 
+SPORTS = {"football": 12, "tennis": 8, "basketball": 8}
+
+
+def sports(board):
+    return {sport: sum(m["sport"] == sport for m in board) for sport in {m["sport"] for m in board}}
+
+
+def across_sports():
+    """One bet on a football, a tennis and a basketball match, through the API."""
+    player = next(c for c in api(A, "wallet", method="POST")[1].get_all("Set-Cookie")).split(";")[0]
+    for _ in range(12):
+        page = fetch(A)[0]
+        offers = [stable_offers(page, sport) for sport in SPORTS]
+        if all(offers):
+            picks = [{"matchId": o[0][0], "selection": o[0][1], "odds": int(o[0][2])} for o in offers]
+            bet = {"key": str(uuid.uuid4()), "stake": 10, "takeHigher": True, "picks": picks}
+            status, _, answer = api(B, "bets", player, bet)
+            if status == 200:
+                break
+            assert status == 409, (status, answer)
+        time.sleep(1)
+    else:
+        sys.exit("no bet across the three sports was accepted")
+    legs = answer["wallet"]["bets"][0]["legs"]
+    assert len(legs) == 3 and answer["wallet"]["balance"] == 990, answer
+
+
 def api_checks():
     status, headers, board = api(A, "board")
-    assert status == 200 and len(board) == 20 and "s-maxage=5" in headers["Cache-Control"], (status, headers)
+    assert status == 200 and sports(board) == SPORTS and "s-maxage=5" in headers["Cache-Control"], (status, headers)
     assert not headers.get_all("Set-Cookie"), "the public board sets a cookie"
     status, headers, _ = api(A, "wallet")
     assert status == 401 and not headers.get_all("Set-Cookie"), status
@@ -308,7 +335,7 @@ def main():
         if [m["id"] for m in boards[0]] == [m["id"] for m in boards[1]]:
             break
     for board in boards:
-        assert len(board) == 20
+        assert sports(board) == SPORTS, sports(board)
     assert [m["home"] for m in boards[0]] == [m["home"] for m in boards[1]], "the nodes disagree"
 
     for resource in re.findall(r'(?:src|href)="(/jakarta\.faces\.resource/[^"]+)"', page):
@@ -316,6 +343,7 @@ def main():
         with urllib.request.urlopen(base(A) + html.unescape(resource), timeout=30) as response:
             assert "max-age=31536000" in (response.headers["Cache-Control"] or ""), "not cached: " + resource
     api_checks()
+    across_sports()
     print("end-to-end checks passed")
 
 

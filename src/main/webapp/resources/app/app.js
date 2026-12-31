@@ -409,11 +409,15 @@
         }
     }
 
-    function crest(image, team) {
-        var city = team.slice(team.lastIndexOf(" ") + 1);
-        var source = document.querySelector('#crests [data-city="' + CSS.escape(city) + '"]');
-        if (source && image.getAttribute("src") !== source.dataset.src) {
-            image.setAttribute("src", source.dataset.src);
+    function crest(mark, team) {
+        var name = team.slice(team.lastIndexOf(" ") + 1);
+        if (mark.tagName !== "IMG") {
+            write(mark, name.charAt(0)); // a player: the initial stands for a crest
+            return;
+        }
+        var source = document.querySelector('#crests [data-city="' + CSS.escape(name) + '"]');
+        if (source && mark.getAttribute("src") !== source.dataset.src) {
+            mark.setAttribute("src", source.dataset.src);
         }
     }
 
@@ -424,17 +428,26 @@
         }
         row.dataset.id = match.id;
         row.dataset.finished = String(match.finished);
-        row.querySelector(".minute").textContent = match.finished ? text("board-finished") : match.minute;
+        row.querySelector(".minute").textContent = match.clock !== undefined ? match.clock : match.minute;
         row.dataset.names = match.home + " - " + match.away;
         row.querySelector(".name.home").textContent = match.home;
         row.querySelector(".name.away").textContent = match.away;
-        crest(row.querySelector("img.home"), match.home);
-        crest(row.querySelector("img.away"), match.away);
-        row.querySelector(".score").textContent = match.score;
+        crest(row.querySelector(".crest.home"), match.home);
+        crest(row.querySelector(".crest.away"), match.away);
+        row.querySelector(".points").textContent = match.score;
+        row.querySelector(".detail").textContent = match.detail || "";
+        row.querySelectorAll(".line").forEach(function (line) {
+            if (match.line !== undefined) {
+                line.textContent = match.line + ".5";
+            }
+        });
         row.classList.toggle("suspended", match.suspended);
         row.querySelectorAll("button.price").forEach(function (button) {
             var next = match.odds[button.dataset.selection];
             var previous = Number(button.dataset.odds);
+            if (match.labels) {
+                button.dataset.label = match.labels[button.dataset.selection];
+            }
             button.disabled = !next;
             button.textContent = price(next);
             button.classList.remove("up", "down");

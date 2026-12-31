@@ -96,6 +96,16 @@ tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); 
 .names { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
 .side { display: flex; gap: .4rem; align-items: center; white-space: nowrap; min-width: 0; }
 .name { overflow: hidden; text-overflow: ellipsis; }
+.avatar {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: .7rem;
+    font-weight: 700;
+    background: var(--p-highlight-background);
+    color: var(--p-highlight-color);
+}
+.detail, .line { display: block; font-size: .7rem; font-weight: 400; color: var(--p-text-muted-color); }
 .pick { display: flex; justify-content: space-between; gap: .5rem; align-items: center; margin-bottom: .25rem; }
 .drop { border: 0; background: none; color: inherit; cursor: pointer; font-size: 1.2rem; }
 /* The sign is not text: it is not part of what the slip says. */

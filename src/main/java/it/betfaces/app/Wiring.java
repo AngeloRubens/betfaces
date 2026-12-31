@@ -18,7 +18,7 @@ public class Wiring {
     private final Clock clock = Clock.systemUTC();
     private final OddsFeed feed = new SimulatedFeed(
             Long.parseLong(env("BETFACES_SEED", "2026")),
-            Integer.parseInt(env("BETFACES_MATCHES", "20")));
+            Integer.parseInt(env("BETFACES_MATCHES", "12")), 8, 8); // football, tennis, basketball
     private final BettingService betting = new BettingService(feed,
             new InMemoryBetStore(clock, Duration.ofHours(2), 10_000), clock);
 

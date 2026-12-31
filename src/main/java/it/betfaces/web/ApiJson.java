@@ -59,7 +59,7 @@ final class ApiJson {
                         .add("matchId", leg.matchId())
                         .add("match", leg.label())
                         .add("selection", leg.selection().name())
-                        .add("selectionLabel", Texts.label(leg.selection()))
+                        .add("selectionLabel", Texts.label(leg.selection(), leg.line()))
                         .add("odds", leg.odds()));
             }
             bets.add(Json.createObjectBuilder()

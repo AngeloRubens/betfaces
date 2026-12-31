@@ -79,7 +79,7 @@ class BettingFacadeTest {
             Texts.status(status);
         }
         for (Selection selection : Selection.values()) {
-            Texts.label(selection);
+            Texts.label(selection, 2);
         }
     }
 
