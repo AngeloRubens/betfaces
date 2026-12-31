@@ -75,7 +75,8 @@
     }
 
     function stake() {
-        return parseInt(field("stake_input").value, 10) || 0;
+        // The widget writes thousands with a separator.
+        return parseInt(field("stake_input").value.replace(/[^\d-]/g, ""), 10) || 0;
     }
 
     function show(id, text) {

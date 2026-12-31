@@ -54,6 +54,10 @@ def slip_features():
     js(button + ".click()")
     assert js("return " + button + ".classList.contains('picked')"), "the chosen price is not marked"
     agreed = int(value("odds"))
+    field = driver.find_element(By.ID, "stake_input")
+    driver.execute_script("arguments[0].select()", field)
+    field.send_keys("1000")
+    assert js("return JSON.parse(sessionStorage.getItem('quotaviva.slip')).stake") == 1000, "1,000 was read as 1"
     js("document.querySelector('button[data-stake=\\'50\\']').click()")
     assert text("#win") == "Vincita potenziale: %d gettoni" % (50 * agreed // 100), text("#win")
 
@@ -85,6 +89,11 @@ def slip_features():
     assert "Quota salita" in text("#notice"), text("#notice")
     move(agreed + 5)
     assert int(value("odds")) == agreed + 5 and not blocked(), "a price above the agreed one was refused"
+    move(agreed - 2)
+    assert int(value("odds")) == agreed + 5 and blocked(), "the box took a price below the agreed one"
+    js("document.getElementById('acceptOdds').click()")
+    move(agreed - 1)
+    assert int(value("odds")) == agreed - 1 and not blocked(), "the accepted price is not the agreed one"
     move(None)
     assert "sospeso" in text("#notice") and blocked(), "a suspended market looks open"
     move(agreed + 20)
@@ -100,11 +109,18 @@ def slip_features():
     assert not js("return document.getElementById('higher').checked"), "unticking was lost on reload"
     js("document.getElementById('higher').click()")
     # With the box ticked the server itself takes the higher price: here the page shows one that is too low.
-    clear()
-    bets = js(BETS)
-    js("const b = " + button + "; b.dataset.odds = Math.floor(b.dataset.odds * 0.6); b.click()")
-    js("document.getElementById('play').click()")
-    WebDriverWait(driver, 5).until(lambda d: js(BETS) == bets + 1)
+    for _ in range(5):
+        clear()
+        bets = js(BETS)
+        js("const b = " + button + "; b.dataset.odds = Math.floor(b.dataset.odds * 0.6); b.click()")
+        js("document.getElementById('play').click()")
+        time.sleep(1.5)
+        if js(BETS) == bets + 1:
+            break
+        driver.refresh()  # the market closed in the meantime
+        WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
+    else:
+        raise AssertionError("the box did not reach the server: %r" % text("[id=messages]"))
     js("sessionStorage.setItem('quotaviva.slip', '{}')")
     driver.refresh()
     WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
