@@ -10,6 +10,11 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | PrimeFaces | 17.0.0-M3 |
 | OmniFaces | 5.6.1 (5.5.8 su Quarkus) |
 
+## Davanti a un CDN
+La pagina è uguale per tutti (`s-maxage=5`): il CDN deve rispettarlo, togliere i cookie dalle GET
+(tranne `primefaces.theme` e `primefaces.dir`, che vanno lasciati passare senza cache) e non mettere
+mai in cache le POST. `scripts/edge.vcl` è un esempio per Varnish, provato in CI.
+
 ## Schedina
 Vive nel browser e resta dopo un ricaricamento; il server ricontrolla tutto al momento della giocata.
 Con partite diverse diventa una giocata multipla (al massimo 8): paga il prodotto delle quote, solo se

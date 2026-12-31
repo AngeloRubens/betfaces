@@ -8,6 +8,10 @@ backend default {
 
 sub vcl_recv {
     if (req.method == "GET" || req.method == "HEAD") {
+        // PrimeFaces renders the preset and the direction a visitor chose from these two cookies.
+        if (req.http.Cookie ~ "(^|;\s*)primefaces\.(theme|dir)=") {
+            return (pass);
+        }
         unset req.http.Cookie;
     }
 }

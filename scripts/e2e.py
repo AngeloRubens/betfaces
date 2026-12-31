@@ -139,6 +139,13 @@ def main():
         sys.exit("no bet was accepted by node B:\n" + reply[:3000])
     assert "990 gettoni" in reply, reply[:3000]
 
+    with urllib.request.urlopen(urllib.request.Request(base(A) + PATH, headers={"Cookie": cookie}), timeout=30) as response:
+        shared = response.read().decode()
+    assert "Saldo:" not in shared and "data-key=" not in shared, "a GET shows the wallet of the cookie it carries"
+    request = urllib.request.Request(base(A) + PATH, b"account=account", {"Cookie": cookie, "Origin": base(A)})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        assert "no-store" in ",".join(response.headers.get_all("Cache-Control") or []), "a page with a wallet can be stored"
+
     # The bet must not stay pending, and prices must usually survive the live delay.
     outcomes = []
     for attempt in range(8):
@@ -186,13 +193,18 @@ def main():
 
     for source in re.findall(r'data-src="([^"]+)"', page):
         assert "crests" in source, source
-    boards = [websocket_board(node) for node in (A, B)]
+    for _ in range(3):  # a match may end between the two
+        boards = [websocket_board(node) for node in (A, B)]
+        if [m["id"] for m in boards[0]] == [m["id"] for m in boards[1]]:
+            break
     for board in boards:
         assert len(board) == 20
     assert [m["home"] for m in boards[0]] == [m["home"] for m in boards[1]], "the nodes disagree"
 
     for resource in re.findall(r'(?:src|href)="(/jakarta\.faces\.resource/[^"]+)"', page):
-        fetch(A, path=html.unescape(resource))
+        assert re.search(r"[?&;]v=", resource), "cached for a year without a version: " + resource
+        with urllib.request.urlopen(base(A) + html.unescape(resource), timeout=30) as response:
+            assert "max-age=31536000" in (response.headers["Cache-Control"] or ""), "not cached: " + resource
     print("end-to-end checks passed")
 
 

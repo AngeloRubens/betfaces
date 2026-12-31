@@ -99,7 +99,7 @@
                 <p:messages id="messages"/>
                 <h:form id="account">
                     <p:outputPanel id="wallet">
-                        <ui:fragment rendered="#{board.shell}"><p>Carico il saldo…</p></ui:fragment>
+                        <ui:fragment rendered="#{board.shell}"><p class="loading">Carico il saldo…</p></ui:fragment>
                         <ui:fragment rendered="#{not board.shell}">
                         <p:card header="Saldo: #{board.balance} gettoni">
                             <ul class="bets">

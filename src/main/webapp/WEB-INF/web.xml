@@ -12,7 +12,11 @@
         <param-name>org.apache.myfaces.FLASH_SCOPE_DISABLED</param-name>
         <param-value>true</param-value>
     </context-param>
-    <!-- Faces puts a version on every resource URL, so a year is safe (milliseconds). -->
+    <context-param>
+        <param-name>org.omnifaces.VERSIONED_RESOURCE_HANDLER_VERSION</param-name>
+        <param-value>#{assets.version}</param-value>
+    </context-param>
+    <!-- Every resource URL carries a version (see faces-config.xml), so a year is safe (milliseconds). -->
     <context-param>
         <param-name>com.sun.faces.defaultResourceMaxAge</param-name>
         <param-value>31536000000</param-value>
@@ -52,4 +56,9 @@
     <welcome-file-list>
         <welcome-file>index.xhtml</welcome-file>
     </welcome-file-list>
+    <!-- Without it Open Liberty shows class names and line numbers to whoever hits an error. -->
+    <error-page>
+        <error-code>500</error-code>
+        <location>/error.html</location>
+    </error-page>
 </web-app>

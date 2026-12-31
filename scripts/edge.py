@@ -30,18 +30,23 @@ def main():
     reply, cookies = e2e.wallet(EDGE, None, page)
     player = next(c for c in cookies if c.startswith("qv_id=")).split(";")[0]
     assert "1000 gettoni" in reply, reply[:2000]
-    assert "Giocata ricevuta" in e2e.fetch(EDGE, player, e2e.slip(page, e2e.stable_offers(page)[0]))[0]
+    bet = e2e.slip(page, e2e.stable_offers(page)[0])
+    assert "Giocata ricevuta" in e2e.fetch(EDGE, player, bet)[0]
 
     time.sleep(17)  # past s-maxage and Varnish grace, so that the player with a bet fills the next copy
     _, first = get(player)
     page, second = get(None)
     assert first["X-Cache"] == "MISS" and second["X-Cache"] == "HIT", (first["X-Cache"], second["X-Cache"])
     assert second["Set-Cookie"] is None, "the cache hands out a cookie"
-    assert "Saldo:" not in page and "gettoni</li>" not in page, "a player's data is in the shared page"
+    assert "Saldo:" not in page and "data-key=" not in page, "a player's data is in the shared page"
 
     reply, cookies = e2e.wallet(EDGE, None, page)
     assert "1000 gettoni" in reply and any(c.startswith("qv_id=") for c in cookies), "a newcomer got a used wallet"
-    assert "990 gettoni" in e2e.wallet(EDGE, player, page)[0], "the player lost their wallet behind the cache"
+    # Not the balance: the bet may have been refused after its delay, and the tokens given back.
+    assert 'data-key="%s"' % bet["key"] in e2e.wallet(EDGE, player, page)[0], "the player lost their wallet behind the cache"
+    themed, _ = get("primefaces.theme=lara")
+    assert "ln=primefaces-lara" in themed, "the chosen preset is lost behind the cache"
+    assert "ln=primefaces-lara" not in get(None)[0], "one visitor's preset is in the shared page"
     print("edge cache checks passed")
 
 

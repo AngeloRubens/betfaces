@@ -42,7 +42,9 @@ public class IdentityFilter extends HttpFilter {
             return;
         }
         boolean safe = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
-        if (safe && request.getParameter("jakarta.faces.ViewState") != null) {
+        if (safe && (request.getParameter("jakarta.faces.ViewState") != null || request.getHeader("Faces-Request") != null
+                || request.getParameter("jakarta.faces.partial.ajax") != null)) {
+            response.setHeader("Cache-Control", "no-store");
             response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Postbacks must use POST");
             return;
         }
@@ -54,8 +56,10 @@ public class IdentityFilter extends HttpFilter {
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("X-Frame-Options", "DENY");
         if (safe) {
-            // The same bytes for everyone: no identity is read or issued. The wallet asks for it by POST.
-            response.setHeader("Cache-Control", "public, max-age=0, s-maxage=" + SHARED_SECONDS);
+            // No identity is read or issued: the wallet asks for it by POST. The same bytes for everyone,
+            // except for those who chose a preset or a direction, which PrimeFaces reads from cookies.
+            response.setHeader("Cache-Control", hasTheme(request) ? "private, no-store"
+                    : "public, max-age=0, s-maxage=" + SHARED_SECONDS);
             chain.doFilter(request, response);
             return;
         }
@@ -98,6 +102,12 @@ public class IdentityFilter extends HttpFilter {
         catch (IllegalArgumentException e) {
             return false;
         }
+    }
+
+    private static boolean hasTheme(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        return cookies != null && Arrays.stream(cookies).map(Cookie::getName)
+                .anyMatch(name -> "primefaces.theme".equals(name) || "primefaces.dir".equals(name));
     }
 
     private static Optional<String> cookie(HttpServletRequest request) {

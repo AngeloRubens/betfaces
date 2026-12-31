@@ -107,6 +107,11 @@
             result.notes.push("Quote non aggiornate: collegamento in corso.");
             return result;
         }
+        // The first answer brings the identity: a bet sent before it would belong to another player.
+        if (document.querySelector("#account .loading")) {
+            result.blocked = true;
+            result.notes.push("Carico il saldo\u2026");
+        }
         slip.picks.forEach(function (pick) {
             var found = problem(pick);
             var text = found ? found.text : pick.moved;

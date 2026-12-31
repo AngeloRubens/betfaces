@@ -275,6 +275,11 @@ def slip_features():
     js(button + ".click()")
     js(button + ".click()")
     assert value("key") == "", "a second click did not take the price off"
+    js("""lastSocket.onmessage({data: JSON.stringify([{slot: 0, id: '0-x', home: 'Real Marinella', away: 'Dinamo Valchiara',
+          minute: 1, score: '0 - 0', finished: false, suspended: false, odds: {HOME: 200}}])})""")
+    crests = js("return [...document.querySelectorAll('tr[data-slot=\\'0\\'] img')].map(i => i.src)")
+    assert "marinella" in crests[0] and "valchiara" in crests[1], "a new match kept the old crests: %s" % crests
+    reload()
     offline()
     accumulator()
     lost_answer()
@@ -292,6 +297,33 @@ def blocked_storage():
     WebDriverWait(driver, 15).until(lambda d: text("#board tbody") != board)
     js("document.querySelector('#board tbody button.price:not([disabled])').click()")
     assert value("key") and text("#slipText") != "Scegli una quota.", "no slip without storage"
+
+
+def first_visit():
+    """Until the first answer has brought an identity, a bet would go to a player who is then lost."""
+    driver.delete_all_cookies()
+    # The first call is held back, longer than a click takes.
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        const send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function () {
+            const wait = window.asked ? 0 : 3000;
+            window.asked = true;
+            setTimeout(() => send.apply(this, arguments), wait);
+        };"""})
+    driver.get("http://localhost:8080/")
+    WebDriverWait(driver, 10).until(lambda d: live())
+    assert "Carico" in text("[id='account:wallet']"), "the wallet came before the check"
+    js("document.querySelector('#board tbody button.price:not([disabled])').click()")
+    assert js("return quotavivaReady()") is False, "a bet can be sent before the player has an identity"
+    loaded()
+
+
+def wallet_without_the_poll():
+    """The wallet must arrive with the page, not with the first tick of the poll."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
+                           {"source": "window.setInterval = function () { return 0; };"})
+    driver.get("http://localhost:8080/")
+    WebDriverWait(driver, 15).until(lambda d: "Saldo:" in text("[id='account:wallet']"))
 
 
 def play(stake):
@@ -369,6 +401,10 @@ try:
     driver.save_screenshot("board.png")
     driver.switch_to.new_window("tab")
     blocked_storage()
+    driver.switch_to.new_window("tab")
+    wallet_without_the_poll()
+    driver.switch_to.new_window("tab")
+    first_visit()
     print("browser checks passed")
 finally:
     driver.quit()

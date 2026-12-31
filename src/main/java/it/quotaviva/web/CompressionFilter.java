@@ -26,6 +26,8 @@ public class CompressionFilter extends CompressedResponseFilter {
             chain.doFilter(request, response);
         }
         else {
+            // Also when this client gets it uncompressed: a shared cache must know that others may not.
+            response.setHeader("Vary", "Accept-Encoding");
             super.doFilter(request, response, session, chain);
         }
     }
