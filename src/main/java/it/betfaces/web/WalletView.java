@@ -7,6 +7,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.faces.context.FacesContext;
+import jakarta.faces.event.PhaseId;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +28,8 @@ public class WalletView {
     private BettingFacade betting;
     @Inject
     private HttpServletRequest request;
+    @Inject
+    private FacesContext faces;
 
     private boolean shell;
     private Wallet wallet;
@@ -34,10 +38,30 @@ public class WalletView {
     @PostConstruct
     void init() {
         shell = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
-        if (!shell) {
+    }
+
+    /**
+     * Read only while rendering: a partial request visits the tree before its action runs, and a wallet
+     * read then would show the balance of before the bet.
+     */
+    private Wallet wallet() {
+        if (wallet == null && !shell && faces.getCurrentPhaseId() == PhaseId.RENDER_RESPONSE) {
             wallet = betting.wallet((String) request.getAttribute(IdentityFilter.USER));
             pollSeconds = secondsToNext(Instant.now());
         }
+        return wallet;
+    }
+
+    public boolean isShell() {
+        return shell;
+    }
+
+    public List<Bet> getBets() {
+        return wallet() == null ? List.of() : wallet.bets();
+    }
+
+    public String getTitle() {
+        return wallet() == null ? "" : Texts.get("wallet.title", wallet.balance());
     }
 
     /**
@@ -46,7 +70,7 @@ public class WalletView {
      * come is always found while a bet is open, so there is nothing to count or to back off.
      */
     public int getPollSeconds() {
-        return pollSeconds;
+        return wallet() == null ? 0 : pollSeconds;
     }
 
     private int secondsToNext(Instant now) {
@@ -64,18 +88,6 @@ public class WalletView {
             next = next == 0 ? (int) seconds : (int) Math.min(next, seconds);
         }
         return next;
-    }
-
-    public boolean isShell() {
-        return shell;
-    }
-
-    public List<Bet> getBets() {
-        return wallet == null ? List.of() : wallet.bets();
-    }
-
-    public String getTitle() {
-        return wallet == null ? "" : Texts.get("wallet.title", wallet.balance());
     }
 
     public String leg(Leg leg) {
