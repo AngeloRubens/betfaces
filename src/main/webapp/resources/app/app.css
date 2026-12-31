@@ -33,7 +33,8 @@ body {
     display: grid;
     grid-template-columns: 11rem minmax(0, 1fr) 20rem;
     gap: 1rem;
-    padding: 1rem;
+    /* The right side leaves room for the floating theme button. */
+    padding: 1rem 3.5rem 1rem 1rem;
     align-items: start;
 }
 .sports { display: flex; flex-direction: column; gap: .35rem; position: sticky; top: 1rem; }
@@ -115,6 +116,7 @@ tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); 
 .coupon { margin-top: .75rem; }
 .coupon input { min-width: 0; flex: 1 1 8rem; }
 .codes { font-size: .85rem; color: var(--p-text-muted-color); }
+.codes code { display: inline-block; margin-right: .6rem; }
 .prizes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
 .prizes li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
 .stake, .quick { display: flex; gap: .5rem; }
@@ -143,8 +145,8 @@ tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); 
     td.teams { flex: 1 1 calc(100% - 7rem); min-width: 0; }
     td.score { width: 4.5rem; text-align: right; }
     td.odd { flex: 1 1 18%; min-width: 0; }
-    /* Beside the brand, where it covers no score and no price. */
-    .p-themeconfigurator .p-themeconfigurator-toggle { top: .6rem; bottom: auto; transform: none; }
+    /* At the end of the slip bar, where it covers no score and no price. */
+    .p-themeconfigurator .p-themeconfigurator-toggle { top: auto; bottom: .4rem; right: .4rem; transform: none; z-index: 11; }
     td.odd::before { content: attr(data-label); display: block; font-size: .7rem; color: var(--p-text-muted-color); }
     .slipbar {
         display: flex;
