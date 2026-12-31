@@ -111,7 +111,7 @@ class AccumulatorTest {
     @Test
     void oneStalePriceOrClosedMarketRefusesTheSlip() {
         List<Pick> picks = picks(200, 300);
-        prices.put("m1", 320);
+        prices.put("m1", 310);
         assertEquals(BettingService.Result.ODDS_CHANGED, place(picks, 10));
         prices.remove("m1");
         assertEquals(BettingService.Result.MARKET_CLOSED, place(picks, 10));
@@ -161,7 +161,7 @@ class AccumulatorTest {
     @Test
     void aStalePriceOnTheFirstLegIsNotHiddenByTheLast() {
         List<Pick> picks = picks(200, 300);
-        prices.put("m0", 220);
+        prices.put("m0", 210);
         assertEquals(BettingService.Result.ODDS_CHANGED, place(picks, 10));
     }
 
