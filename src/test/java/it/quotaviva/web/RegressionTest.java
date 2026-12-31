@@ -106,7 +106,8 @@ class RegressionTest {
         String huge = "0".repeat(1_000_000) + m.id();
         service.place("u", key(), huge, Selection.HOME, m.odds().get(Selection.HOME), 1);
         for (Bet bet : service.bets("u")) {
-            assertTrue(bet.matchId().length() < 50, "stored id length " + bet.matchId().length());
+            String stored = bet.legs().getFirst().matchId();
+            assertTrue(stored.length() < 50, "stored id length " + stored.length());
         }
     }
 

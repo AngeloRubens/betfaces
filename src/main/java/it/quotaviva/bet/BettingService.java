@@ -3,6 +3,7 @@ package it.quotaviva.bet;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -36,41 +37,47 @@ public final class BettingService {
         this.clock = clock;
     }
 
-    /**
-     * @param key idempotency key chosen by the client for this bet slip
-     * @param odds the odds the client saw, in hundredths
-     */
+    /** A single at the price seen. */
     public Result place(String user, String key, String matchId, Selection selection, int odds, long stake) {
         return place(user, key, matchId, selection, odds, stake, false);
     }
 
-    /**
-     * @param takeHigher the player takes a higher price than the one seen, never a lower one
-     */
     public Result place(String user, String key, String matchId, Selection selection, int odds, long stake,
                         boolean takeHigher) {
-        if (!isUuid(key) || selection == null || stake < 1 || stake > MAX_STAKE) {
+        return place(user, key, List.of(new Pick(matchId, selection, odds)), stake, takeHigher);
+    }
+
+    /**
+     * @param key idempotency key chosen by the client for this bet slip
+     * @param picks one for a single, up to {@link Bet#MAX_LEGS} on different matches for an accumulator
+     * @param takeHigher the player takes a higher price than the one seen, never a lower one
+     */
+    public Result place(String user, String key, List<Pick> picks, long stake, boolean takeHigher) {
+        if (!isUuid(key) || !isValid(picks) || stake < 1 || stake > MAX_STAKE) {
             return Result.INVALID;
         }
         // A replayed POST must report success even if the odds have moved since.
         for (Bet bet : bets(user)) {
             if (bet.key().equals(key)) {
-                boolean same = bet.selection() == selection && bet.stake() == stake
-                        && bet.matchId().equals(matchId);
-                return same ? Result.DUPLICATE : Result.INVALID;
+                return bet.stake() == stake && sameOutcomes(bet, picks) ? Result.DUPLICATE : Result.INVALID;
             }
         }
         Instant now = clock.instant();
-        Match match = feed.match(matchId, now).orElse(null);
-        if (match == null || !match.odds().containsKey(selection)) {
-            return Result.MARKET_CLOSED;
+        List<Leg> legs = new ArrayList<>();
+        boolean changed = false;
+        for (Pick pick : picks) {
+            Match match = feed.match(pick.matchId(), now).orElse(null);
+            if (match == null || !match.odds().containsKey(pick.selection())) {
+                return Result.MARKET_CLOSED;
+            }
+            int current = match.odds().get(pick.selection());
+            changed |= current != pick.odds() && !(takeHigher && current > pick.odds());
+            legs.add(new Leg(match.id(), match.home() + " - " + match.away(), pick.selection(), current));
         }
-        int current = match.odds().get(selection);
-        if (current != odds && !(takeHigher && current > odds)) {
+        if (changed) {
             return Result.ODDS_CHANGED;
         }
-        Bet bet = new Bet(key, match.id(), match.home() + " - " + match.away(), selection, current, stake,
-                now.plus(ACCEPTANCE_DELAY), Bet.Status.PENDING, takeHigher);
+        Bet bet = new Bet(key, legs, stake, now.plus(ACCEPTANCE_DELAY), Bet.Status.PENDING, takeHigher);
         return switch (store.place(user, bet)) {
             case PLACED -> Result.PLACED;
             case DUPLICATE -> Result.DUPLICATE;
@@ -78,6 +85,18 @@ public final class BettingService {
             case TOO_MANY_OPEN -> Result.TOO_MANY_OPEN;
             case STORE_FULL -> Result.STORE_FULL;
         };
+    }
+
+    /** At least one pick, not too many, and never two on the same match: their outcomes are linked. */
+    private static boolean isValid(List<Pick> picks) {
+        return picks != null && !picks.isEmpty() && picks.size() <= Bet.MAX_LEGS
+                && picks.stream().allMatch(pick -> pick.matchId() != null && pick.selection() != null)
+                && picks.stream().map(Pick::matchId).distinct().count() == picks.size();
+    }
+
+    private static boolean sameOutcomes(Bet bet, List<Pick> picks) {
+        return bet.legs().size() == picks.size() && picks.stream().allMatch(pick -> bet.legs().stream()
+                .anyMatch(leg -> leg.matchId().equals(pick.matchId()) && leg.selection() == pick.selection()));
     }
 
     public long balance(String user) {
@@ -100,28 +119,44 @@ public final class BettingService {
         return store.bets(user);
     }
 
+    /** All legs or none: one market closed or moved too far rejects the whole bet. */
     private void resolve(String user, Bet bet) {
-        // Null when the market is not on offer at the instant of acceptance.
-        Integer price = feed.match(bet.matchId(), bet.acceptAt())
-                .map(match -> match.odds().get(bet.selection()))
-                .orElse(null);
-        if (price != null && bet.takeHigher() && price > bet.odds()) {
-            store.accept(user, bet.key(), price);
+        List<Leg> struck = new ArrayList<>();
+        for (Leg leg : bet.legs()) {
+            // Null when the market is not on offer at the instant of acceptance.
+            Integer price = feed.match(leg.matchId(), bet.acceptAt())
+                    .map(match -> match.odds().get(leg.selection()))
+                    .orElse(null);
+            if (price != null && bet.takeHigher() && price > leg.odds()) {
+                struck.add(leg.at(price));
+            }
+            else if (price != null && Math.abs(price - leg.odds()) * 100 <= leg.odds() * TOLERANCE_PERCENT) {
+                struck.add(leg);
+            }
+            else {
+                store.transition(user, bet.key(), Bet.Status.PENDING, Bet.Status.REJECTED, bet.stake());
+                return;
+            }
         }
-        else if (price != null && Math.abs(price - bet.odds()) * 100 <= bet.odds() * TOLERANCE_PERCENT) {
-            store.transition(user, bet.key(), Bet.Status.PENDING, Bet.Status.ACCEPTED, 0);
-        }
-        else {
-            store.transition(user, bet.key(), Bet.Status.PENDING, Bet.Status.REJECTED, bet.stake());
-        }
+        store.accept(user, bet.key(), struck);
     }
 
+    /** Lost as soon as one leg is, won when the last one has been. */
     private void settle(String user, Bet bet, Instant now) {
-        feed.match(bet.matchId(), now).filter(Match::finished).ifPresent(match -> {
-            boolean won = bet.selection().wins(match.homeGoals(), match.awayGoals());
-            store.transition(user, bet.key(), Bet.Status.ACCEPTED,
-                    won ? Bet.Status.WON : Bet.Status.LOST, won ? bet.payout() : 0);
-        });
+        boolean open = false;
+        for (Leg leg : bet.legs()) {
+            Match match = feed.match(leg.matchId(), now).filter(Match::finished).orElse(null);
+            if (match == null) {
+                open = true;
+            }
+            else if (!leg.selection().wins(match.homeGoals(), match.awayGoals())) {
+                store.transition(user, bet.key(), Bet.Status.ACCEPTED, Bet.Status.LOST, 0);
+                return;
+            }
+        }
+        if (!open) {
+            store.transition(user, bet.key(), Bet.Status.ACCEPTED, Bet.Status.WON, bet.payout());
+        }
     }
 
     private static boolean isUuid(String value) {

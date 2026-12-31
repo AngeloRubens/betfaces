@@ -39,7 +39,7 @@ def stable_offers(page):
 
 
 def slip(page, offer=None):
-    """Fields of the bet slip form, filled with the given offer or else the first odds on the board."""
+    """Fields of the bet slip form, filled with the given offer or offers, or else the first odds."""
     form = re.search(r'<form id="slip".*?</form>', page, re.S).group(0)
     fields = {}
     for tag in re.findall(r"<input[^>]*>", form):
@@ -58,9 +58,9 @@ def slip(page, offer=None):
     render = re.search(r'\bu:"([^"]+)"', html.unescape(play.group(2))).group(1)
     render = " ".join(re.split(r"[ ,]+", render))  # as PrimeFaces' own script does before sending
     stake = next(n for n in fields if n.startswith("stake") and n.endswith("_input"))
+    offers = offer if isinstance(offer, list) else [offer or button.groups()]
     fields.update({
-        "key": str(uuid.uuid4()), "matchId": offer[0] if offer else button.group(1),
-        "selection": offer[1] if offer else button.group(2), "odds": offer[2] if offer else button.group(3),
+        "key": str(uuid.uuid4()), "legs": ",".join(":".join(o) for o in offers),
         stake: "10", stake.replace("_input", "_hinput"): "10",
         "jakarta.faces.partial.ajax": "true", "jakarta.faces.source": submit,
         "jakarta.faces.partial.execute": "@all", "jakarta.faces.partial.render": render,
@@ -126,6 +126,15 @@ def main():
             wallet = fetch(B, player)[0].split("Saldo:", 1)[1]
             outcomes.append("accettata" if ">accettata<" in wallet else "altro")
     assert "accettata" in outcomes, "no bet was accepted after the delay: %s" % outcomes
+
+    # Two matches in one bet, rendered by node A and placed on node B.
+    for _ in range(10):
+        page, fresh = fetch(A)
+        player = next(c for c in fresh if c.startswith("qv_id=")).split(";")[0]
+        reply, _ = fetch(B, player, slip(page, stable_offers(page)[:2]))
+        if "Giocata ricevuta" in reply:
+            break
+    assert "multipla a" in reply and "990 gettoni" in reply, "no accumulator was placed: " + reply[:3000]
 
     # A GET must never be treated as a postback.
     try:

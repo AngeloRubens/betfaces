@@ -59,7 +59,8 @@
             <aside>
                 <p:card header="Schedina">
                     <h:form id="slip" prependId="false">
-                        <p id="slipText">Scegli una quota.</p>
+                        <div id="slipText">Scegli una quota.</div>
+                        <p id="total" hidden="hidden"></p>
                         <p id="notice" class="notice" role="status" hidden="hidden">
                             <span id="noticeText"></span>
                             <button type="button" id="acceptOdds" class="p-button p-component p-button-sm"
@@ -67,11 +68,9 @@
                         </p>
                         <p id="win" hidden="hidden"></p>
                         <button type="button" id="remove" class="p-button p-component p-button-outlined p-button-sm"
-                                hidden="hidden">Togli dalla schedina</button>
+                                hidden="hidden">Svuota la schedina</button>
                         <h:inputHidden id="key" value="#{board.key}"/>
-                        <h:inputHidden id="matchId" value="#{board.matchId}"/>
-                        <h:inputHidden id="selection" value="#{board.selection}"/>
-                        <h:inputHidden id="odds" value="#{board.odds}"/>
+                        <h:inputHidden id="legs" value="#{board.legs}"/>
                         <div class="quick">
                             <ui:repeat value="#{[5, 10, 50]}" var="amount">
                                 <button type="button" class="p-button p-component p-button-outlined p-button-sm"
@@ -99,9 +98,14 @@
                         <p:card header="Saldo: #{board.balance} gettoni">
                             <ul class="bets">
                                 <ui:repeat value="#{board.bets}" var="b">
-                                    <li>#{b.label} — #{board.label(b.selection)} a #{board.price(b.odds)},
+                                    <li>
+                                        <ui:repeat value="#{b.legs}" var="l">
+                                            <span class="leg">#{l.label} — #{board.label(l.selection)} a #{board.price(l.odds)},</span>
+                                        </ui:repeat>
+                                        <ui:fragment rendered="#{b.legs.size() gt 1}">multipla a #{board.total(b.odds())},</ui:fragment>
                                         #{b.stake} gettoni
-                                        <p:tag value="#{board.status(b.status)}" severity="#{board.severity(b.status)}"/></li>
+                                        <p:tag value="#{board.status(b.status)}" severity="#{board.severity(b.status)}"/>
+                                    </li>
                                 </ui:repeat>
                             </ul>
                         </p:card>

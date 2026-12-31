@@ -22,8 +22,16 @@
 
     // The slip lives in the browser and survives a reload; the server checks it all again.
     var STORE = "quotaviva.slip";
-    // {key, matchId, selection, agreed, odds, name, stake}: agreed is the player's price, odds the one to bet at.
+    // {key, stake, picks: [{matchId, selection, agreed, odds, name, moved}]}: agreed is the player's price
+    // for that outcome, odds the one to bet at. Several picks, on different matches, make an accumulator.
     var slip = null;
+    var MAX_PICKS = 8;
+    var MAX_PAYOUT = 100000;
+    // The server pushes every second: past this, the prices on the page cannot be trusted.
+    var STALE_AFTER = 5000;
+    var lastPush = 0;
+    var sent = {}; // what each key was sent with
+    var full = false;
 
     /** Runs a storage access; the browser may refuse them all, and the board must work without. */
     function stored(access) {
@@ -45,19 +53,27 @@
         var old = stored(function () {
             return JSON.parse(sessionStorage.getItem(STORE));
         });
-        return old && [old.key, old.matchId, old.selection, old.name].every(function (value) {
-            return typeof value === "string";
-        }) && [old.agreed, old.odds].every(Number.isInteger) ? old : null;
+        var valid = old && typeof old.key === "string" && Array.isArray(old.picks) && old.picks.length > 0
+            && old.picks.length <= MAX_PICKS && old.picks.every(function (pick) {
+                return pick && [pick.matchId, pick.selection, pick.name].every(function (value) {
+                    return typeof value === "string";
+                }) && [pick.agreed, pick.odds].every(Number.isInteger);
+            });
+        return valid ? old : null;
     }
 
-    function cell() {
-        var row = slip && board.querySelector('tr[data-id="' + CSS.escape(slip.matchId) + '"]');
-        return row ? row.querySelector('button.price[data-selection="' + CSS.escape(slip.selection) + '"]') : null;
+    function cell(pick) {
+        var row = board.querySelector('tr[data-id="' + CSS.escape(pick.matchId) + '"]');
+        return row ? row.querySelector('button.price[data-selection="' + CSS.escape(pick.selection) + '"]') : null;
     }
 
-    /** What stands between the slip and a bet, or null. A better price may be taken on the way. */
-    function problem() {
-        var button = cell();
+    function connected() {
+        return Date.now() - lastPush < STALE_AFTER;
+    }
+
+    /** What is wrong with one pick, or null. A better price may be taken on the way. */
+    function problem(pick) {
+        var button = cell(pick);
         if (!button || button.closest("tr").querySelector(".minute").textContent === "Fine") {
             return {text: "Partita terminata."};
         }
@@ -65,18 +81,55 @@
         if (!live) {
             return {text: "Mercato sospeso."};
         }
-        if (live !== slip.odds && live >= slip.agreed && field("higher").checked) {
-            slip.moved = live === slip.agreed ? null : "Quota salita: " + price(slip.agreed) + " \u2192 " + price(live);
-            slip.odds = live;
+        if (live !== pick.odds && live >= pick.agreed && field("higher").checked) {
+            pick.moved = live === pick.agreed ? null
+                : "Quota salita: " + price(pick.agreed) + " \u2192 " + price(live);
+            pick.odds = live;
             save();
         }
-        return live === slip.odds ? null
-            : {text: "Quota cambiata: " + price(slip.odds) + " \u2192 " + price(live), live: live};
+        return live === pick.odds ? null
+            : {text: "Quota cambiata: " + price(pick.odds) + " \u2192 " + price(live), live: live};
+    }
+
+    /** Everything that stands between the slip and a bet, and what to tell the player. */
+    function review() {
+        var result = {blocked: false, acceptable: false, notes: []};
+        if (!slip) {
+            return result;
+        }
+        if (!connected()) {
+            result.blocked = true;
+            result.notes.push("Quote non aggiornate: collegamento in corso.");
+            return result;
+        }
+        slip.picks.forEach(function (pick) {
+            var found = problem(pick);
+            var text = found ? found.text : pick.moved;
+            if (found) {
+                result.blocked = true;
+                result.acceptable = result.acceptable || Boolean(found.live);
+            }
+            if (text) {
+                result.notes.push(slip.picks.length > 1 ? pick.name + ": " + text : text);
+            }
+        });
+        return result;
     }
 
     function stake() {
         // The widget writes thousands with a separator.
         return parseInt(field("stake_input").value.replace(/[^\d-]/g, ""), 10) || 0;
+    }
+
+    /** Exact product of the odds, as the server computes it. */
+    function product() {
+        return slip.picks.reduce(function (total, pick) {
+            return total * BigInt(pick.odds);
+        }, BigInt(1));
+    }
+
+    function hundred(power) {
+        return BigInt("1" + "00".repeat(power));
     }
 
     function show(id, text) {
@@ -85,29 +138,76 @@
         return element;
     }
 
+    /** Writes only what changed, so that a button is not replaced while it is being clicked. */
+    function write(element, text) {
+        if (element.textContent !== text) {
+            element.textContent = text;
+        }
+    }
+
+    function list() {
+        var picks = slip ? slip.picks : [];
+        var lines = picks.map(function (pick) {
+            return pick.name + " a " + price(pick.odds);
+        });
+        var box = field("slipText");
+        var signature = JSON.stringify(lines);
+        if (box.dataset.signature === signature) {
+            return;
+        }
+        box.dataset.signature = signature;
+        box.textContent = lines.length ? "" : "Scegli una quota.";
+        lines.forEach(function (line, index) {
+            var row = document.createElement("div");
+            row.className = "pick";
+            var text = document.createElement("span");
+            text.textContent = line;
+            var remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "drop";
+            remove.dataset.index = index;
+            remove.setAttribute("aria-label", "Togli " + line);
+            row.append(text, remove);
+            box.append(row);
+        });
+    }
+
     function render() {
         board.querySelectorAll("button.picked").forEach(function (button) {
             button.classList.remove("picked");
         });
-        var found = slip ? problem() : null;
-        if (slip && cell()) {
-            cell().classList.add("picked");
-        }
-        ["key", "matchId", "selection", "odds"].forEach(function (id) {
-            field(id).value = slip ? slip[id] : "";
+        var state = review(); // may take better prices: everything below shows the result
+        var picks = slip ? slip.picks : [];
+        picks.forEach(function (pick) {
+            var button = cell(pick);
+            if (button) {
+                button.classList.add("picked");
+            }
         });
-        field("slipText").textContent = slip ? slip.name + " a " + price(slip.odds) : "Scegli una quota.";
-        var note = found ? found.text : slip && slip.moved;
-        show("notice", note);
-        field("noticeText").textContent = note || "";
-        show("acceptOdds", found && found.live);
+        field("key").value = slip ? slip.key : "";
+        field("legs").value = picks.map(function (pick) {
+            return pick.matchId + ":" + pick.selection + ":" + pick.odds;
+        }).join(",");
+        list();
+        var notes = state.notes.concat(full ? ["Al massimo " + MAX_PICKS + " partite."] : []).join(" ");
+        show("notice", notes);
+        write(field("noticeText"), notes);
+        show("acceptOdds", state.acceptable);
         show("remove", slip);
-        // The same whole-token division the server pays with.
-        var win = slip && stake() > 0 ? Math.floor(stake() * slip.odds / 100) : 0;
-        show("win", win).textContent = win ? "Vincita potenziale: " + win + " gettoni" : "";
+        var total = picks.length > 1
+            ? "Multipla, " + picks.length + " partite: quota " + price(Number(product() / hundred(picks.length - 1)))
+            : "";
+        write(show("total", total), total);
+        var win = 0;
+        if (slip && stake() > 0) {
+            win = Math.min(Number(product() * BigInt(stake()) / hundred(picks.length)), MAX_PAYOUT);
+        }
+        var winText = win ? "Vincita potenziale: " + win + " gettoni" : "";
+        write(show("win", winText), winText);
         var play = field("play");
-        play.classList.toggle("blocked", Boolean(found));
-        play.setAttribute("aria-disabled", String(Boolean(found)));
+        play.classList.toggle("blocked", state.blocked);
+        play.setAttribute("aria-disabled", String(state.blocked));
+        board.dataset.live = String(connected());
     }
 
     function keepStake() {
@@ -117,10 +217,15 @@
         }
     }
 
-    function choose(next) {
-        slip = next;
+    /** A different set of outcomes is a different bet, so it gets a new key. */
+    function choose(picks) {
+        slip = picks.length ? {key: newKey(), picks: picks, stake: stake()} : null;
         save();
         render();
+    }
+
+    function outcome(pick) {
+        return pick.matchId + ":" + pick.selection;
     }
 
     board.addEventListener("click", function (event) {
@@ -128,21 +233,34 @@
         if (!button || button.disabled) {
             return;
         }
+        var row = button.closest("tr");
+        var picks = slip ? slip.picks : [];
+        var others = picks.filter(function (pick) {
+            return pick.matchId !== row.dataset.id;
+        });
+        full = false;
         if (button.classList.contains("picked")) {
-            choose(null);
+            choose(others);
             return;
         }
-        var row = button.closest("tr");
-        choose({
-            key: newKey(),
+        if (others.length >= MAX_PICKS) {
+            full = true;
+            render();
+            return;
+        }
+        // Another outcome of a match already chosen takes its place.
+        var index = picks.findIndex(function (pick) {
+            return pick.matchId === row.dataset.id;
+        });
+        others.splice(index < 0 ? others.length : index, 0, {
             matchId: row.dataset.id,
             selection: button.dataset.selection,
-            stake: stake(),
             agreed: Number(button.dataset.odds),
             odds: Number(button.dataset.odds),
             name: row.querySelector(".teams").textContent + " \u2014 "
                 + board.tHead.rows[0].cells[button.closest("td").cellIndex].textContent
         });
+        choose(others);
     });
 
     var form = field("slip");
@@ -153,15 +271,23 @@
             PF("stakeInput").setValue(quick.dataset.stake);
             keepStake();
             render();
+        } else if (event.target.classList.contains("drop")) {
+            full = false;
+            choose(slip.picks.filter(function (pick, index) {
+                return index !== Number(event.target.dataset.index);
+            }));
         } else if (event.target.id === "remove") {
-            choose(null);
+            full = false;
+            choose([]);
         } else if (event.target.id === "acceptOdds") {
-            var button = cell();
-            if (button && Number(button.dataset.odds)) {
-                slip.agreed = slip.odds = Number(button.dataset.odds);
-                slip.moved = null;
-                save();
-            }
+            slip.picks.forEach(function (pick) {
+                var button = cell(pick);
+                if (button && Number(button.dataset.odds)) {
+                    pick.agreed = pick.odds = Number(button.dataset.odds);
+                    pick.moved = null;
+                }
+            });
+            save();
             render();
         }
     });
@@ -175,12 +301,24 @@
 
     window.quotavivaReady = function () {
         render();
-        return !slip || !problem();
+        if (slip) {
+            sent[slip.key] = slip.picks.map(outcome);
+        }
+        return !review().blocked;
     };
 
     window.quotavivaClear = function (key) {
-        if (slip && slip.key === key) { // another price may have been chosen while the bet was in flight
-            choose(null);
+        if (!slip) {
+            return;
+        }
+        // What was bet leaves the slip; anything chosen while it was in flight stays.
+        var placed = slip.key === key ? slip.picks.map(outcome) : sent[key] || [];
+        var left = slip.picks.filter(function (pick) {
+            return placed.indexOf(outcome(pick)) < 0;
+        });
+        if (left.length < slip.picks.length) {
+            full = false;
+            choose(left);
         }
     };
 
@@ -215,10 +353,13 @@
         var socket = new WebSocket(scheme + location.host + board.dataset.socket);
         socket.onmessage = function (event) {
             delay = 1000;
+            lastPush = Date.now();
             JSON.parse(event.data).forEach(apply);
             render();
         };
         socket.onclose = function () {
+            lastPush = 0;
+            render();
             // Any node will do, so just try again, more slowly each time.
             setTimeout(connect, delay + Math.random() * 500);
             delay = Math.min(delay * 2, 15000);
@@ -247,5 +388,7 @@
             }
         });
     });
+    // Notices a silent connection too: nothing else would call render() then.
+    setInterval(render, 1000);
     connect();
 }());

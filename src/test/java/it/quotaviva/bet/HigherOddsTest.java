@@ -100,7 +100,7 @@ class HigherOddsTest {
     void onlyAPendingBetCanBeAccepted() {
         assertEquals(BettingService.Result.PLACED, place(false));
         String key = resolved().key();
-        assertFalse(store.accept("u", key, 900));
+        assertFalse(store.accept("u", key, List.of(new Leg("0-1", "a - b", Selection.HOME, 900))));
         assertEquals(200, store.bets("u").getFirst().odds());
     }
 

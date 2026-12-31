@@ -65,6 +65,7 @@ jobs:
           path: |
             board.png
             slip.png
+            accumulator.png
             target/quotaviva.war
             target/primefaces-tokens.zip
             design/quotaviva.tokens.json

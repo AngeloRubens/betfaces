@@ -1,6 +1,8 @@
 package it.quotaviva.web;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -13,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import it.quotaviva.bet.Bet;
 import it.quotaviva.bet.BettingService;
+import it.quotaviva.bet.Pick;
 import it.quotaviva.feed.Match;
 import it.quotaviva.feed.OddsFeed;
 import it.quotaviva.feed.Selection;
@@ -33,9 +36,8 @@ public class BoardView {
     private List<Bet> bets;
 
     private String key;
-    private String matchId;
-    private String selection;
-    private int odds;
+    /** The slip as the page sends it: {@code matchId:SELECTION:odds}, comma separated. */
+    private String legs;
     private Integer stake = 10;
     private boolean takeHigher;
 
@@ -96,15 +98,20 @@ public class BoardView {
         };
     }
 
+    public String total(long hundredths) {
+        return String.format(Locale.ROOT, "%.2f", hundredths / 100.0);
+    }
+
     public void place() {
-        BettingService.Result result = services.betting().place(user(), key, matchId, parse(selection), odds,
+        List<Pick> picks = picks(legs);
+        BettingService.Result result = services.betting().place(user(), key, picks,
                 stake == null ? 0 : stake, takeHigher);
         boolean ok = result == BettingService.Result.PLACED || result == BettingService.Result.DUPLICATE;
         String text = switch (result) {
             case PLACED, DUPLICATE -> "Giocata ricevuta";
             case ODDS_CHANGED -> "La quota è cambiata: ricontrolla la schedina";
             case MARKET_CLOSED -> "Mercato chiuso";
-            case INVALID -> parse(selection) == null ? "Scegli prima una quota"
+            case INVALID -> picks.isEmpty() ? "Scegli prima una quota"
                     : stake == null || stake < 1 || stake > BettingService.MAX_STAKE
                     ? "Schedina non valida: punta da 1 a " + BettingService.MAX_STAKE
                     : "Schedina già giocata: scegli di nuovo la quota";
@@ -118,13 +125,26 @@ public class BoardView {
         org.primefaces.PrimeFaces.current().ajax().addCallbackParam("placed", ok ? key : null);
     }
 
-    private static Selection parse(String value) {
-        for (Selection candidate : Selection.values()) {
-            if (candidate.name().equals(value)) {
-                return candidate;
-            }
+    /** Empty for anything the page would not have written. */
+    static List<Pick> picks(String value) {
+        if (value == null || value.isEmpty() || value.length() > 500) {
+            return List.of();
         }
-        return null;
+        List<Pick> picks = new ArrayList<>();
+        for (String leg : value.split(",", -1)) {
+            String[] parts = leg.split(":", -1);
+            if (parts.length != 3 || !parts[2].matches("[0-9]{1,6}")) {
+                return List.of();
+            }
+            Selection selection = Arrays.stream(Selection.values())
+                    .filter(candidate -> candidate.name().equals(parts[1]))
+                    .findFirst().orElse(null);
+            if (selection == null) {
+                return List.of();
+            }
+            picks.add(new Pick(parts[0], selection, Integer.parseInt(parts[2])));
+        }
+        return picks;
     }
 
     private String user() {
@@ -139,28 +159,12 @@ public class BoardView {
         this.key = key;
     }
 
-    public String getMatchId() {
-        return matchId;
+    public String getLegs() {
+        return legs;
     }
 
-    public void setMatchId(String matchId) {
-        this.matchId = matchId;
-    }
-
-    public String getSelection() {
-        return selection;
-    }
-
-    public void setSelection(String selection) {
-        this.selection = selection;
-    }
-
-    public int getOdds() {
-        return odds;
-    }
-
-    public void setOdds(int odds) {
-        this.odds = odds;
+    public void setLegs(String legs) {
+        this.legs = legs;
     }
 
     public boolean isTakeHigher() {
