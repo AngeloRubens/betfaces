@@ -66,8 +66,28 @@ class HigherOddsTest {
     }
 
     @Test
-    void aLowerPriceAtPlacementIsNeverTaken() {
-        quoted = 199;
+    void aSmallMoveAtPlacementIsToleratedAtTheServersPrice() {
+        quoted = 190;
+        later = 190;
+        assertEquals(BettingService.Result.PLACED, place(false));
+        assertEquals(190, resolved().odds());
+        now = START;
+        quoted = 210;
+        assertEquals(BettingService.Result.PLACED, place(false));
+        assertEquals(210, service.bets("u").getFirst().odds());
+    }
+
+    @Test
+    void aBiggerMoveAtPlacementIsRefused() {
+        quoted = 211;
+        assertEquals(BettingService.Result.ODDS_CHANGED, place(false));
+        quoted = 189;
+        assertEquals(BettingService.Result.ODDS_CHANGED, place(false));
+    }
+
+    @Test
+    void theOptionDoesNotWidenTheToleranceDownwards() {
+        quoted = 189;
         assertEquals(BettingService.Result.ODDS_CHANGED, place(true));
     }
 

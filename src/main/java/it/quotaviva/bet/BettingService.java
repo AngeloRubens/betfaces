@@ -20,7 +20,10 @@ public final class BettingService {
 
     public static final Duration ACCEPTANCE_DELAY = Duration.ofSeconds(4);
     public static final long MAX_STAKE = 500;
-    /** A pending bet is accepted while the price stays within this percentage of the one quoted. */
+    /**
+     * A price may move this much, either way, between what the player saw and placement, and again
+     * between placement and acceptance. The bet always gets the server's price, never the client's.
+     */
     static final int TOLERANCE_PERCENT = 5;
 
     public enum Result {
@@ -71,7 +74,7 @@ public final class BettingService {
                 return Result.MARKET_CLOSED;
             }
             int current = match.odds().get(pick.selection());
-            changed |= current != pick.odds() && !(takeHigher && current > pick.odds());
+            changed |= !isWithinTolerance(current, pick.odds()) && !(takeHigher && current > pick.odds());
             legs.add(new Leg(match.id(), match.home() + " - " + match.away(), pick.selection(), current));
         }
         // Never two on the same match: their outcomes are linked. Compared on the feed's own ids,
@@ -134,7 +137,7 @@ public final class BettingService {
             if (price != null && bet.takeHigher() && price > leg.odds()) {
                 struck.add(leg.at(price));
             }
-            else if (price != null && Math.abs(price - leg.odds()) * 100 <= leg.odds() * TOLERANCE_PERCENT) {
+            else if (price != null && isWithinTolerance(price, leg.odds())) {
                 struck.add(leg);
             }
             else {
@@ -161,6 +164,10 @@ public final class BettingService {
         if (!open) {
             store.transition(user, bet.key(), Bet.Status.ACCEPTED, Bet.Status.WON, bet.payout());
         }
+    }
+
+    private static boolean isWithinTolerance(int price, int reference) {
+        return Math.abs((long) price - reference) * 100 <= (long) reference * TOLERANCE_PERCENT;
     }
 
     private static boolean isUuid(String value) {

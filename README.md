@@ -11,7 +11,8 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | OmniFaces | 5.6.1 (5.5.8 su Quarkus) |
 
 ## Schedina
-Vive nel browser e resta dopo un ricaricamento; il server ricontrolla tutto al momento della giocata.
+Vive nel browser e resta dopo un ricaricamento; il server ricontrolla tutto al momento della giocata:
+tollera un movimento fino al 5%, in più o in meno, e registra la giocata alla propria quota.
 Con partite diverse diventa una giocata multipla (al massimo 8): paga il prodotto delle quote, solo se
 tutte vincono, fino a 100.000 gettoni. Se una quota si muove, un mercato si sospende, una partita
 finisce o le quote smettono di arrivare per 5 secondi, "Gioca" si blocca e la schedina lo dice. Le
