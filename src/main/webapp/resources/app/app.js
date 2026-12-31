@@ -202,7 +202,8 @@
         if (slip && stake() > 0) {
             win = Math.min(Number(product() * BigInt(stake()) / hundred(picks.length)), MAX_PAYOUT);
         }
-        var winText = win ? "Vincita potenziale: " + win + " gettoni" : "";
+        var winText = win ? "Vincita potenziale: " + win + " gettoni"
+            + (win === MAX_PAYOUT ? " (il massimo)" : "") : "";
         write(show("win", winText), winText);
         var play = field("play");
         play.classList.toggle("blocked", state.blocked);
