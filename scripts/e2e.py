@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end checks against two running nodes. Standard library only."""
-import base64, gzip, html, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, gzip, pathlib, html, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 
 A, B = ("localhost", 8080), ("localhost", 9080)
 PATH = "/"  # GlassFish Embedded deploys a single application at the root
@@ -121,8 +121,9 @@ def main():
     assert mine, "no identity cookie in %r, page starts %r" % (cookies, page[:300])
     cookie = mine[0].split(";")[0]
     buttons = re.findall(r'<button[^>]*data-selection=[^>]*>', page)
-    closed = [b for b in buttons if "disabled" in b]
-    assert buttons and len(closed) < len(buttons) / 2, "%d of %d prices are disabled" % (len(closed), len(buttons))
+    # However many markets are closed right now, a button is disabled exactly when it has no price.
+    wrong = [b for b in buttons if ('data-odds=""' in b) != ("disabled" in b)]
+    assert buttons and not wrong, "%d of %d buttons are wrong: %s" % (len(wrong), len(buttons), wrong[:2])
     assert "HttpOnly" in mine[0] and "SameSite=Lax" in mine[0], mine[0]
 
     _, again = wallet(B, cookie, page)
@@ -204,8 +205,17 @@ def main():
     except urllib.error.HTTPError as error:
         assert error.code == 403, error.code
 
-    for source in re.findall(r'data-src="([^"]+)"', page):
-        assert "crests" in source, source
+    crests = set(re.findall(r'data-src="([^"]+)"', page))
+    assert len(crests) == 12, crests
+    shown = set(re.findall(r'<img[^>]* src="([^"]+)"', page))
+    assert shown and shown <= crests, "crests from elsewhere: %s" % (shown - crests)
+    for source in crests:
+        # From the CDN, and the very file of this build: a crest changed without a new tag fails here.
+        assert source.startswith("https://cdn.jsdelivr.net/gh/"), source
+        local = pathlib.Path(__file__).resolve().parent.parent / "src/main/webapp/resources/crests"
+        with urllib.request.urlopen(source, timeout=30) as response:
+            assert response.headers["Content-Type"].startswith("image/svg+xml"), response.headers["Content-Type"]
+            assert response.read() == (local / source.rsplit("/", 1)[1]).read_bytes(), "stale crest: " + source
     for _ in range(3):  # a match may end between the two
         boards = [websocket_board(node) for node in (A, B)]
         if [m["id"] for m in boards[0]] == [m["id"] for m in boards[1]]:

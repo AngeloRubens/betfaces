@@ -11,6 +11,10 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | OmniFaces | 5.6.1 (5.5.8 su Quarkus) |
 
 ## Davanti a un CDN
+Gli stemmi arrivano da jsDelivr (`CDNResourceHandler` di OmniFaces), che serve questo repository al tag
+indicato in `web.xml`: dopo aver modificato uno stemma serve un tag nuovo. Il browser di chi visita
+contatta quindi `cdn.jsdelivr.net`.
+
 La pagina è uguale per tutti (`s-maxage=5`): il CDN deve rispettarlo, togliere i cookie dalle GET
 (tranne `primefaces.theme` e `primefaces.dir`, che vanno lasciati passare senza cache) e non mettere
 mai in cache le POST. `scripts/edge.vcl` è un esempio per Varnish, provato in CI.
