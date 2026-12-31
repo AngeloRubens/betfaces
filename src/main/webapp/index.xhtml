@@ -8,7 +8,7 @@
       xmlns:pc="jakarta.faces.composite/primefaces" lang="it" data-p-density="compact">
 <f:view transient="true" contentType="text/html">
     <h:head>
-        <title>Quotaviva — demo con gettoni senza valore</title>
+        <title>BetFaces — demo con gettoni senza valore</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <!-- No icon: without this the browser asks for /favicon.ico and logs an error. -->
         <link rel="icon" href="data:,"/>
@@ -17,7 +17,7 @@
     </h:head>
     <h:body>
         <header>
-            <strong>Quotaviva</strong>
+            <strong>BetFaces</strong>
             <span>Demo tecnica: squadre inventate, gettoni senza valore, nessun denaro.</span>
         </header>
         <main>
@@ -94,8 +94,8 @@
                             <!-- async: a queued request would read the form later, after another choice. -->
                             <p:commandButton id="play" value="Gioca" action="#{board.place}" async="true"
                                              process="@form" update="messages :account:wallet"
-                                             onclick="if (!quotavivaReady()) { return false; }"
-                                             oncomplete="if (args.placed) { quotavivaClear(args.placed); }"/>
+                                             onclick="if (!betfacesReady()) { return false; }"
+                                             oncomplete="if (args.placed) { betfacesClear(args.placed); }"/>
                         </div>
                         <label class="higher">
                             <h:selectBooleanCheckbox id="higher" value="#{board.takeHigher}"/>
@@ -124,7 +124,7 @@
                         </p:card>
                         </ui:fragment>
                     </p:outputPanel>
-                    <p:remoteCommand name="quotavivaWallet" autoRun="true" process="@this" update="wallet" global="false"/>
+                    <p:remoteCommand name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
                     <p:poll id="poll" interval="2" process="@this" update="wallet" global="false"/>
                 </h:form>
                 <!-- PrimeFaces 17 theme settings: kept in the browser, nothing on the server. -->

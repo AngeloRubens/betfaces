@@ -1,4 +1,4 @@
-# Quotaviva
+# BetFaces
 
 Demo tecnica di scommesse live in Jakarta Faces **senza sessione**: squadre inventate, gettoni
 senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad alcun operatore.
@@ -42,7 +42,7 @@ Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
 
 - Vista transient, bean solo `@RequestScoped` e `@ApplicationScoped`, `NoSessionGuard` e `NoSessionFilter`:
   una `HttpSession` è un errore in ogni stage, `Production` compreso.
-- Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `QUOTAVIVA_SECRET`.
+- Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `BETFACES_SECRET`.
 - Feed simulato calcolato da seme e orologio: ogni nodo ottiene le stesse partite senza parlarsi.
 - Quote in push da un endpoint Jakarta WebSocket senza identificativi legati al nodo.
 - Schedina nel browser; il server ricontrolla la quota e la ricontrolla dopo 4 secondi di attesa: passa
@@ -52,10 +52,10 @@ Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
 ## Stile e Figma
 
 PrimeFaces 17 usa design token (variabili CSS). Quelli del marchio stanno in
-`design/quotaviva.tokens.json`, formato W3C Design Tokens:
+`design/betfaces.tokens.json`, formato W3C Design Tokens:
 
 1. In Figma, con Tokens Studio, importa `aura.dark.tokens.json` (nell'artefatto della CI, dentro
-   `primefaces-tokens.zip`) e poi `design/quotaviva.tokens.json`.
+   `primefaces-tokens.zip`) e poi `design/betfaces.tokens.json`.
 2. Dopo una modifica, riporta il JSON nel repository ed esegui `scripts/tokens.py`: rigenera
    `tokens.css`. La CI fallisce se i due file non corrispondono.
 
@@ -80,7 +80,7 @@ cookie è `Secure`.
 ## Eseguire
 
 La build, i test e l'avvio su due nodi avvengono in GitHub Actions (`.github/workflows/ci.yml`).
-L'artefatto `quotaviva` contiene WAR, log e una schermata. Gli stessi passi in locale:
+L'artefatto `betfaces` contiene WAR, log e una schermata. Gli stessi passi in locale:
 
 ```bash
 mvn verify
@@ -89,4 +89,4 @@ python3 -I scripts/e2e.py
 scripts/glassfish.sh stop
 ```
 
-Variabili: `QUOTAVIVA_SECRET` (almeno 32 byte), `QUOTAVIVA_SEED`, `QUOTAVIVA_MATCHES`.
+Variabili: `BETFACES_SECRET` (almeno 32 byte), `BETFACES_SEED`, `BETFACES_MATCHES`.

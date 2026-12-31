@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs Quotaviva on two Quarkus processes (ports 8080 and 9080).
+# Runs BetFaces on two Quarkus processes (ports 8080 and 9080).
 #   scripts/quarkus.sh setup | start | stop
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +9,7 @@ case ${1:-} in
         mvn -B -ntp -f quarkus/pom.xml package
         ;;
     start)
-        export QUOTAVIVA_SECRET=${QUOTAVIVA_SECRET:-$(head -c 48 /dev/urandom | base64 | tr -d '\n')}
+        export BETFACES_SECRET=${BETFACES_SECRET:-$(head -c 48 /dev/urandom | base64 | tr -d '\n')}
         mkdir -p .quarkus
         for port in 8080 9080; do
             nohup java -Dquarkus.http.port=$port -jar quarkus/target/quarkus-app/quarkus-run.jar \

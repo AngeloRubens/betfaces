@@ -21,7 +21,7 @@
     }
 
     // The slip lives in the browser and survives a reload; the server checks it all again.
-    var STORE = "quotaviva.slip";
+    var STORE = "betfaces.slip";
     // {key, stake, picks: [{matchId, selection, agreed, odds, name, moved}]}: agreed is the player's price
     // for that outcome, odds the one to bet at. Several picks, on different matches, make an accumulator.
     var slip = null;
@@ -30,7 +30,7 @@
     // The server pushes every second: past this, the prices on the page cannot be trusted.
     var STALE_AFTER = 5000;
     var lastPush = 0;
-    var SENT = "quotaviva.sent";
+    var SENT = "betfaces.sent";
     // What each key was sent with: kept like the slip, for the answer that never arrives.
     var sent = stored(function () {
         return JSON.parse(sessionStorage.getItem(SENT));
@@ -310,7 +310,7 @@
         });
     });
 
-    window.quotavivaReady = function () {
+    window.betfacesReady = function () {
         render();
         if (slip) {
             sent[slip.key] = slip.picks.map(outcome);
@@ -347,7 +347,7 @@
         saveSent();
     }
 
-    window.quotavivaClear = function (key) {
+    window.betfacesClear = function (key) {
         var placed = sent[key] || [];
         forget(key); // the wallet shows it too: the same outcome chosen again from now on is another bet
         cleared(key, placed);
@@ -442,12 +442,12 @@
 
     // Ticked unless the player unticked it: without it almost every slip stops to ask.
     field("higher").checked = stored(function () {
-        return localStorage.getItem("quotaviva.higher");
+        return localStorage.getItem("betfaces.higher");
     }) !== "false";
     field("higher").addEventListener("change", function () {
         var checked = String(this.checked);
         stored(function () {
-            localStorage.setItem("quotaviva.higher", checked);
+            localStorage.setItem("betfaces.higher", checked);
         });
         render();
     });

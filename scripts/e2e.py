@@ -103,21 +103,21 @@ def visit(node):
     page, cookies = fetch(node)
     assert not cookies, "the shared page sets a cookie: %s" % cookies
     reply, issued = wallet(node, None, page)
-    return page, next(c for c in issued if c.startswith("qv_id=")).split(";")[0], reply
+    return page, next(c for c in issued if c.startswith("bf_id=")).split(";")[0], reply
 
 
 def main():
     page, anonymous = fetch(A)
     assert not anonymous, "the shared page sets a cookie: %s" % anonymous
     assert "Saldo:" not in page, "a wallet in the shared page"
-    request = urllib.request.Request(base(A) + PATH, headers={"Cookie": "qv_id=whatever"})
+    request = urllib.request.Request(base(A) + PATH, headers={"Cookie": "bf_id=whatever"})
     with urllib.request.urlopen(request, timeout=30) as response:
         assert "s-maxage=5" in response.headers["Cache-Control"], response.headers["Cache-Control"]
     reply, cookies = wallet(A, None, page)
     assert "1000 gettoni" in reply, reply[:2000]
     missing = re.findall(r'[^"]*RES_NOT_FOUND[^"]*|[^"]*/jakarta\.faces\.resource/theme\.css[^"]*ln=primefaces-saga[^"]*', page)
     assert not missing, "the page asks for resources that do not exist: %s" % missing
-    mine = [c for c in cookies if c.startswith("qv_id=")]
+    mine = [c for c in cookies if c.startswith("bf_id=")]
     assert mine, "no identity cookie in %r, page starts %r" % (cookies, page[:300])
     cookie = mine[0].split(";")[0]
     buttons = re.findall(r'<button[^>]*data-selection=[^>]*>', page)
@@ -127,7 +127,7 @@ def main():
     assert "HttpOnly" in mine[0] and "SameSite=Lax" in mine[0], mine[0]
 
     _, again = wallet(B, cookie, page)
-    assert not any(c.startswith("qv_id=") for c in again), \
+    assert not any(c.startswith("bf_id=") for c in again), \
         "node B did not recognise the identity issued by node A: sent %r, got %r" % (cookie, again)
 
     # A page rendered by node A is posted to node B. Odds move, so allow a few attempts.

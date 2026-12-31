@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<server description="Quotaviva">
+<server description="BetFaces">
     <featureManager>
         <feature>servlet-6.1</feature>
         <feature>facesContainer-4.1</feature>
@@ -13,5 +13,5 @@
     <httpEndpoint id="defaultHttpEndpoint" host="*" httpPort="${http.port}" httpsPort="-1">
         <compression/>
     </httpEndpoint>
-    <webApplication location="quotaviva.war" contextRoot="/"/>
+    <webApplication location="betfaces.war" contextRoot="/"/>
 </server>

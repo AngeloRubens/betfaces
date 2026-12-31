@@ -28,7 +28,7 @@ def main():
     else:
         sys.exit("the cache does not answer: %s" % failure)
     reply, cookies = e2e.wallet(EDGE, None, page)
-    player = next(c for c in cookies if c.startswith("qv_id=")).split(";")[0]
+    player = next(c for c in cookies if c.startswith("bf_id=")).split(";")[0]
     assert "1000 gettoni" in reply, reply[:2000]
     bet = e2e.slip(page, e2e.stable_offers(page)[0])
     assert "Giocata ricevuta" in e2e.fetch(EDGE, player, bet)[0]
@@ -41,7 +41,7 @@ def main():
     assert "Saldo:" not in page and "data-key=" not in page, "a player's data is in the shared page"
 
     reply, cookies = e2e.wallet(EDGE, None, page)
-    assert "1000 gettoni" in reply and any(c.startswith("qv_id=") for c in cookies), "a newcomer got a used wallet"
+    assert "1000 gettoni" in reply and any(c.startswith("bf_id=") for c in cookies), "a newcomer got a used wallet"
     # Not the balance: the bet may have been refused after its delay, and the tokens given back.
     assert 'data-key="%s"' % bet["key"] in e2e.wallet(EDGE, player, page)[0], "the player lost their wallet behind the cache"
     themed, _ = get("primefaces.theme=lara")

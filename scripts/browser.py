@@ -85,14 +85,14 @@ def offline():
     js("window.mute = true")
     WebDriverWait(driver, 10).until(lambda d: "non aggiornate" in text("#notice"))
     assert js("return document.getElementById('play').classList.contains('blocked')"), "offline and playable"
-    assert js("return quotavivaReady()") is False, "offline and submittable"
+    assert js("return betfacesReady()") is False, "offline and submittable"
     sockets = js("return window.sockets")
     WebDriverWait(driver, 15).until(lambda d: js("return window.sockets") > sockets)  # it was silent, not closed
     js("window.mute = false")
     WebDriverWait(driver, 5).until(lambda d: live())
     assert "non aggiornate" not in js("return document.getElementById('noticeText').textContent")
     js("window.lastSocket.onclose()")
-    assert js("return quotavivaReady()") is False, "a closed connection still looks live"
+    assert js("return betfacesReady()") is False, "a closed connection still looks live"
     WebDriverWait(driver, 20).until(lambda d: live())
 
 
@@ -145,7 +145,7 @@ def lost_answer():
     for _ in range(10):
         reload()
         clear()
-        js("window.quotavivaClear = function () {}")
+        js("window.betfacesClear = function () {}")
         bets = js(BETS)
         js("document.querySelector('#board tbody button.price:not([disabled])').click()")
         js("document.getElementById('play').click()")
@@ -163,11 +163,11 @@ def bet_again():
         reload()
         clear()
         # Chosen again at the very moment the answer empties the slip.
-        js("""const clear = window.quotavivaClear, b = document.querySelector('#board tbody button.price:not([disabled])');
-              window.quotavivaClear = function (key) { clear(key); window.answered = key; b.click(); };
+        js("""const clear = window.betfacesClear, b = document.querySelector('#board tbody button.price:not([disabled])');
+              window.betfacesClear = function (key) { clear(key); window.answered = key; b.click(); };
               b.click();
               document.getElementById('play').click();
-              window.before = [sessionStorage.getItem('quotaviva.slip'), sessionStorage.getItem('quotaviva.sent')];""")
+              window.before = [sessionStorage.getItem('betfaces.slip'), sessionStorage.getItem('betfaces.sent')];""")
         time.sleep(3.5)
         if js("return window.answered"):
             break
@@ -184,8 +184,8 @@ def bet_again():
         js("""const s = JSON.parse(arguments[0]);
               s.key = '00000000-0000-4000-8000-000000000000';
               s.picks.push(Object.assign({}, s.picks[0], {matchId: 'later'}));
-              sessionStorage.setItem('quotaviva.slip', JSON.stringify(s));
-              sessionStorage.setItem('quotaviva.sent', arguments[1] || '{}');""", slip, sent)
+              sessionStorage.setItem('betfaces.slip', JSON.stringify(s));
+              sessionStorage.setItem('betfaces.sent', arguments[1] || '{}');""", slip, sent)
         added = driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": script})
         reload()
         WebDriverWait(driver, 8).until(lambda d: value("legs").startswith("later:") and "," not in value("legs"))
@@ -217,7 +217,7 @@ def slip_features():
     field = driver.find_element(By.ID, "stake_input")
     driver.execute_script("arguments[0].select()", field)
     field.send_keys("1000")
-    assert js("return JSON.parse(sessionStorage.getItem('quotaviva.slip')).stake") == 1000, "1,000 was read as 1"
+    assert js("return JSON.parse(sessionStorage.getItem('betfaces.slip')).stake") == 1000, "1,000 was read as 1"
     js("document.querySelector('button[data-stake=\\'50\\']').click()")
     assert text("#win") == "Vincita potenziale: %d gettoni" % (50 * agreed // 100), text("#win")
 
@@ -278,12 +278,12 @@ def slip_features():
         reload()  # the market closed in the meantime
     else:
         raise AssertionError("the box did not reach the server: %r" % text("[id=messages]"))
-    js("sessionStorage.setItem('quotaviva.slip', '{}')")
+    js("sessionStorage.setItem('betfaces.slip', '{}')")
     reload()
     assert text("#slipText") == "Scegli una quota.", "a slip this page did not write was restored"
     js(button + ".click()")
-    js("""const s = JSON.parse(sessionStorage.getItem('quotaviva.slip')); s.picks[0].matchId = 'gone';
-          sessionStorage.setItem('quotaviva.slip', JSON.stringify(s))""")
+    js("""const s = JSON.parse(sessionStorage.getItem('betfaces.slip')); s.picks[0].matchId = 'gone';
+          sessionStorage.setItem('betfaces.slip', JSON.stringify(s))""")
     reload()
     assert "terminata" in text("#notice") and blocked(), "a finished match looks open"
     js("document.getElementById('remove').click()")
@@ -331,7 +331,7 @@ def first_visit():
     WebDriverWait(driver, 10).until(lambda d: live())
     assert "Carico" in text("[id='account:wallet']"), "the wallet came before the check"
     js("document.querySelector('#board tbody button.price:not([disabled])').click()")
-    assert js("return quotavivaReady()") is False, "a bet can be sent before the player has an identity"
+    assert js("return betfacesReady()") is False, "a bet can be sent before the player has an identity"
     loaded()
 
 

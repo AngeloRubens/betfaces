@@ -29,7 +29,7 @@ def crest(city):
 
 
 def main():
-    java = (ROOT / "src/main/java/it/quotaviva/feed/SimulatedFeed.java").read_text()
+    java = (ROOT / "src/main/java/it/betfaces/feed/SimulatedFeed.java").read_text()
     cities = re.findall(r'"(\w+)"', re.search(r"CITIES = \{(.*?)\};", java, re.S).group(1))
     wanted = {city.lower() + ".svg": crest(city) for city in cities}
     if "--check" in sys.argv:

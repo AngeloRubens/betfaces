@@ -68,13 +68,13 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: quotaviva-${{ matrix.runtime }}
+          name: betfaces-${{ matrix.runtime }}
           path: |
             board.png
             slip.png
             accumulator.png
-            target/quotaviva.war
+            target/betfaces.war
             target/primefaces-tokens.zip
-            design/quotaviva.tokens.json
+            design/betfaces.tokens.json
             .${{ matrix.runtime }}/node-*.log
           include-hidden-files: true

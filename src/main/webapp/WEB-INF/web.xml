@@ -50,7 +50,7 @@
     <!-- PrimeFaces 17 style sheets are large and PrimeFaces does not compress them. -->
     <filter>
         <filter-name>compression</filter-name>
-        <filter-class>it.quotaviva.web.CompressionFilter</filter-class>
+        <filter-class>it.betfaces.web.CompressionFilter</filter-class>
     </filter>
     <filter-mapping>
         <filter-name>compression</filter-name>
