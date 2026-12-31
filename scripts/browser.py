@@ -50,9 +50,15 @@ def live():
     return js("return document.getElementById('board').dataset.live") == "true"
 
 
+def loaded():
+    """The page, its live prices and the player's own wallet, which arrives by a call of its own."""
+    WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete" and live()
+                                    and "Saldo:" in text("[id='account:wallet']"))
+
+
 def reload():
     driver.refresh()
-    WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete" and live())
+    loaded()
 
 
 def offline():
@@ -234,6 +240,9 @@ def play(stake):
 try:
     driver.get("http://localhost:8080/")
     board = text("#board tbody")
+    loaded()
+    broken = js("return [...document.images].filter(i => !i.naturalWidth).map(i => i.src)")
+    assert js("return document.images.length") >= 40 and not broken, "crests missing: %s" % broken
     try:
         WebDriverWait(driver, 15).until(lambda d: text("#board tbody") != board)  # the push patches the board
     except Exception:

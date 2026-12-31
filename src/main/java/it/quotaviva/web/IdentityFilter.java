@@ -16,8 +16,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Rejects cross-site state changes, then puts the user id on the request, issuing the signed cookie
- * on a first visit. A transient view carries no CSRF token, so the origin check is the defence.
+ * Rejects cross-site state changes, then puts the user id on a POST, issuing the signed cookie on the
+ * first one. A transient view carries no CSRF token, so the origin check is the defence. A GET carries
+ * no identity at all, which is what lets a CDN cache the page.
  */
 // Not "*.xhtml": on Open Liberty that pattern does not match "/" when it serves the welcome page.
 @WebFilter("/*")
@@ -27,6 +28,8 @@ public class IdentityFilter extends HttpFilter {
     static final String USER = "quotaviva.user";
     private static final String COOKIE = "qv_id";
     private static final int MAX_AGE = 60 * 60 * 24 * 30;
+    /** How long a shared cache may reuse the page: the push corrects its prices within a second. */
+    private static final int SHARED_SECONDS = 5;
 
     @Inject
     private Services services;
@@ -48,6 +51,14 @@ public class IdentityFilter extends HttpFilter {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Cross-site request rejected");
             return;
         }
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("X-Frame-Options", "DENY");
+        if (safe) {
+            // The same bytes for everyone: no identity is read or issued. The wallet asks for it by POST.
+            response.setHeader("Cache-Control", "public, max-age=0, s-maxage=" + SHARED_SECONDS);
+            chain.doFilter(request, response);
+            return;
+        }
         Optional<String> user = cookie(request).flatMap(services.identity()::verify);
         if (user.isEmpty()) {
             String token = services.identity().newToken();
@@ -61,8 +72,6 @@ public class IdentityFilter extends HttpFilter {
         }
         request.setAttribute(USER, user.orElseThrow());
         response.setHeader("Cache-Control", "no-store");
-        response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("X-Frame-Options", "DENY");
         chain.doFilter(request, response);
     }
 

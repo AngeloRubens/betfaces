@@ -12,6 +12,15 @@
         <param-name>org.apache.myfaces.FLASH_SCOPE_DISABLED</param-name>
         <param-value>true</param-value>
     </context-param>
+    <!-- Faces puts a version on every resource URL, so a year is safe (milliseconds). -->
+    <context-param>
+        <param-name>com.sun.faces.defaultResourceMaxAge</param-name>
+        <param-value>31536000000</param-value>
+    </context-param>
+    <context-param>
+        <param-name>org.apache.myfaces.RESOURCE_MAX_TIME_EXPIRES</param-name>
+        <param-value>31536000000</param-value>
+    </context-param>
     <context-param>
         <param-name>primefaces.THEME</param-name>
         <param-value>aura</param-value>

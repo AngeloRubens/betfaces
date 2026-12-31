@@ -19,6 +19,7 @@ import it.quotaviva.bet.Pick;
 import it.quotaviva.feed.Match;
 import it.quotaviva.feed.OddsFeed;
 import it.quotaviva.feed.Selection;
+import it.quotaviva.feed.SimulatedFeed;
 
 /** Backing bean of the only page. Request scoped: the bet slip travels in the form. */
 @Named("board")
@@ -58,6 +59,20 @@ public class BoardView {
     public long getBalance() {
         getBets();
         return services.betting().balance(user());
+    }
+
+    /** The crest file of a team: its city, the last word of the name. */
+    public String crest(String team) {
+        return team.substring(team.lastIndexOf(' ') + 1).toLowerCase(Locale.ROOT) + ".svg";
+    }
+
+    public List<String> getCities() {
+        return SimulatedFeed.cities();
+    }
+
+    /** A GET renders the same page for everyone, so that a shared cache can serve it. */
+    public boolean isShell() {
+        return "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
     }
 
     public Selection[] getSelections() {

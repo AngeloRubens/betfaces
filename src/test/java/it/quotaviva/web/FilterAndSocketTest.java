@@ -2,6 +2,7 @@ package it.quotaviva.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -131,10 +132,16 @@ class FilterAndSocketTest {
 
     @Test
     void theCookieIsSecureBehindATlsProxy() throws Exception {
-        filter("GET", "/", Map.of(), null);
+        filter("POST", "/", Map.of("Host", "h", "Origin", "http://h"), "stateless");
         assertFalse(issued.getSecure());
-        filter("GET", "/", Map.of("X-Forwarded-Proto", "https"), null);
+        filter("POST", "/", Map.of("Host", "h", "Origin", "https://h", "X-Forwarded-Proto", "https"), "stateless");
         assertTrue(issued.getSecure());
+    }
+
+    @Test
+    void aGetIssuesNoIdentitySoThatItCanBeShared() throws Exception {
+        assertEquals(0, filter("GET", "/", Map.of(), null));
+        assertNull(issued);
     }
 
     @Test

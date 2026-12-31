@@ -21,6 +21,8 @@ jobs:
           cache: maven
       - name: Figma tokens and CSS agree
         run: python3 -I scripts/tokens.py --check
+      - name: Crests match the teams
+        run: python3 -I scripts/crests.py --check
       - name: Build and unit tests
         run: mvn -B -ntp verify
       - name: Start two nodes
@@ -29,6 +31,11 @@ jobs:
           scripts/${{ matrix.runtime }}.sh start
       - name: End-to-end checks
         run: python3 -I scripts/e2e.py
+      - name: A shared cache in front of a node
+        run: |
+          docker run -d --name edge --network host -e VARNISH_HTTP_PORT=6081 \
+            -v "$PWD/scripts/edge.vcl:/etc/varnish/default.vcl:ro" varnish:stable
+          python3 scripts/edge.py
       - name: Play the page in a real browser
         run: |
           python3 -m venv target/venv

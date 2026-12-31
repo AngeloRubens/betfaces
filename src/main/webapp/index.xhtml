@@ -35,7 +35,11 @@
                         <ui:repeat value="#{board.matches}" var="m">
                             <tr data-slot="#{m.slot}" data-id="#{m.id}">
                                 <td class="minute">#{m.finished ? 'Fine' : m.minute}</td>
-                                <td class="teams">#{m.home} - #{m.away}</td>
+                                <td class="teams">
+                                    <h:graphicImage library="crests" name="#{board.crest(m.home)}" alt="" styleClass="crest home"/>
+                                    <span class="names">#{m.home} - #{m.away}</span>
+                                    <h:graphicImage library="crests" name="#{board.crest(m.away)}" alt="" styleClass="crest away"/>
+                                </td>
                                 <td class="score">#{m.homeGoals} - #{m.awayGoals}</td>
                                 <ui:repeat value="#{board.selections}" var="s">
                                     <td>
@@ -95,6 +99,8 @@
                 <p:messages id="messages"/>
                 <h:form id="account">
                     <p:outputPanel id="wallet">
+                        <ui:fragment rendered="#{board.shell}"><p>Carico il saldo…</p></ui:fragment>
+                        <ui:fragment rendered="#{not board.shell}">
                         <p:card header="Saldo: #{board.balance} gettoni">
                             <ul class="bets">
                                 <ui:repeat value="#{board.bets}" var="b">
@@ -109,13 +115,21 @@
                                 </ui:repeat>
                             </ul>
                         </p:card>
+                        </ui:fragment>
                     </p:outputPanel>
-                    <p:poll interval="2" process="@this" update="wallet" global="false"/>
+                    <p:remoteCommand name="quotavivaWallet" autoRun="true" process="@this" update="wallet" global="false"/>
+                    <p:poll id="poll" interval="2" process="@this" update="wallet" global="false"/>
                 </h:form>
                 <!-- PrimeFaces 17 theme settings: kept in the browser, nothing on the server. -->
                 <pc:themeConfigurator/>
             </aside>
         </main>
+        <!-- The live board needs the crest of any team: these URLs carry version and CDN host. -->
+        <div id="crests" hidden="hidden">
+            <ui:repeat value="#{board.cities}" var="city">
+                <span data-city="#{city}" data-src="#{resource['crests:'.concat(city.toLowerCase()).concat('.svg')]}"></span>
+            </ui:repeat>
+        </div>
         <h:outputScript library="app" name="app.js" target="body"/>
     </h:body>
 </f:view>

@@ -89,8 +89,32 @@ def websocket_board(node):
         return json.loads(stream.read(length))
 
 
+def wallet(node, cookie, page):
+    """The wallet, asked for as the page does it: the POST that carries, or issues, the identity."""
+    fields = {"jakarta.faces.ViewState": "stateless", "jakarta.faces.partial.ajax": "true",
+              "jakarta.faces.source": "account:poll", "jakarta.faces.partial.execute": "account:poll",
+              "jakarta.faces.partial.render": "account:wallet", "account:poll": "account:poll",
+              "account_SUBMIT": "1", "account": "account"}
+    return fetch(node, cookie, fields)
+
+
+def visit(node):
+    """A new player: the public page, then the call that gives them an identity."""
+    page, cookies = fetch(node)
+    assert not cookies, "the shared page sets a cookie: %s" % cookies
+    reply, issued = wallet(node, None, page)
+    return page, next(c for c in issued if c.startswith("qv_id=")).split(";")[0], reply
+
+
 def main():
-    page, cookies = fetch(A)
+    page, anonymous = fetch(A)
+    assert not anonymous, "the shared page sets a cookie: %s" % anonymous
+    assert "Saldo:" not in page, "a wallet in the shared page"
+    request = urllib.request.Request(base(A) + PATH, headers={"Cookie": "qv_id=whatever"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        assert "s-maxage=5" in response.headers["Cache-Control"], response.headers["Cache-Control"]
+    reply, cookies = wallet(A, None, page)
+    assert "1000 gettoni" in reply, reply[:2000]
     missing = re.findall(r'[^"]*RES_NOT_FOUND[^"]*|[^"]*/jakarta\.faces\.resource/theme\.css[^"]*ln=primefaces-saga[^"]*', page)
     assert not missing, "the page asks for resources that do not exist: %s" % missing
     mine = [c for c in cookies if c.startswith("qv_id=")]
@@ -101,13 +125,13 @@ def main():
     assert buttons and len(closed) < len(buttons) / 2, "%d of %d prices are disabled" % (len(closed), len(buttons))
     assert "HttpOnly" in mine[0] and "SameSite=Lax" in mine[0], mine[0]
 
-    _, again = fetch(B, cookie)
+    _, again = wallet(B, cookie, page)
     assert not any(c.startswith("qv_id=") for c in again), \
         "node B did not recognise the identity issued by node A: sent %r, got %r" % (cookie, again)
 
     # A page rendered by node A is posted to node B. Odds move, so allow a few attempts.
     for _ in range(10):
-        page, _ = fetch(A, cookie)
+        page, _ = fetch(A)
         reply, _ = fetch(B, cookie, slip(page))
         if "Giocata ricevuta" in reply:
             break
@@ -118,19 +142,17 @@ def main():
     # The bet must not stay pending, and prices must usually survive the live delay.
     outcomes = []
     for attempt in range(8):
-        page, fresh = fetch(A)
-        player = next(c for c in fresh if c.startswith("qv_id=")).split(";")[0]
+        page, player, _ = visit(A)
         offers = stable_offers(page)
         if "Giocata ricevuta" in fetch(B, player, slip(page, offers[attempt % len(offers)]))[0]:
             time.sleep(5)
-            wallet = fetch(B, player)[0].split("Saldo:", 1)[1]
-            outcomes.append("accettata" if ">accettata<" in wallet else "altro")
+            bets = wallet(B, player, page)[0].split("Saldo:", 1)[1]
+            outcomes.append("accettata" if ">accettata<" in bets else "altro")
     assert "accettata" in outcomes, "no bet was accepted after the delay: %s" % outcomes
 
     # Two matches in one bet, rendered by node A and placed on node B.
     for _ in range(10):
-        page, fresh = fetch(A)
-        player = next(c for c in fresh if c.startswith("qv_id=")).split(";")[0]
+        page, player, _ = visit(A)
         reply, _ = fetch(B, player, slip(page, stable_offers(page)[:2]))
         if "Giocata ricevuta" in reply:
             break
@@ -162,6 +184,8 @@ def main():
     except urllib.error.HTTPError as error:
         assert error.code == 403, error.code
 
+    for source in re.findall(r'data-src="([^"]+)"', page):
+        assert "crests" in source, source
     boards = [websocket_board(node) for node in (A, B)]
     for board in boards:
         assert len(board) == 20

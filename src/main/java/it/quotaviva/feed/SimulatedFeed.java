@@ -28,6 +28,10 @@ public final class SimulatedFeed implements OddsFeed {
             "Serravalle", "Collebruno"};
     private static final String[] CLUBS = {"Atletico", "Virtus", "Real", "Sporting", "Dinamo"};
 
+    public static List<String> cities() {
+        return List.of(CITIES);
+    }
+
     private final long seed;
     private final int slots;
 

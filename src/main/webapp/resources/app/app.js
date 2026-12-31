@@ -258,7 +258,7 @@
             selection: button.dataset.selection,
             agreed: Number(button.dataset.odds),
             odds: Number(button.dataset.odds),
-            name: row.querySelector(".teams").textContent + " \u2014 "
+            name: row.querySelector(".names").textContent + " \u2014 "
                 + board.tHead.rows[0].cells[button.closest("td").cellIndex].textContent
         });
         choose(others);
@@ -323,6 +323,14 @@
         }
     };
 
+    function crest(image, team) {
+        var city = team.slice(team.lastIndexOf(" ") + 1);
+        var source = document.querySelector('#crests [data-city="' + CSS.escape(city) + '"]');
+        if (source && image.getAttribute("src") !== source.dataset.src) {
+            image.setAttribute("src", source.dataset.src);
+        }
+    }
+
     function apply(match) {
         var row = board.querySelector('tr[data-slot="' + match.slot + '"]');
         if (!row) {
@@ -330,7 +338,9 @@
         }
         row.dataset.id = match.id;
         row.querySelector(".minute").textContent = match.finished ? "Fine" : match.minute;
-        row.querySelector(".teams").textContent = match.home + " - " + match.away;
+        row.querySelector(".names").textContent = match.home + " - " + match.away;
+        crest(row.querySelector("img.home"), match.home);
+        crest(row.querySelector("img.away"), match.away);
         row.querySelector(".score").textContent = match.score;
         row.classList.toggle("suspended", match.suspended);
         row.querySelectorAll("button.price").forEach(function (button) {
