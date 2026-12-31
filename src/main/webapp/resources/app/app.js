@@ -226,6 +226,12 @@
         play.classList.toggle("blocked", state.blocked);
         play.setAttribute("aria-disabled", String(state.blocked));
         board.dataset.live = String(connected());
+        field("slipCount").textContent = picks.length;
+        var balance = document.querySelector("#account .balance");
+        if (balance) {
+            write(field("chip"), balance.dataset.title);
+            field("chip").hidden = false;
+        }
     }
 
     function keepStake() {
@@ -244,6 +250,35 @@
 
     function outcome(pick) {
         return pick.matchId + ":" + pick.selection;
+    }
+
+    // Choosing a sport only hides the others: nothing is asked of the server.
+    var sports = document.querySelector(".sports");
+    var SPORT = "betfaces.sport";
+
+    function choice(sport) {
+        sports.querySelectorAll("button").forEach(function (button) {
+            button.setAttribute("aria-pressed", String(button.dataset.sport === sport));
+        });
+        board.querySelectorAll(".league").forEach(function (league) {
+            league.hidden = sport !== "all" && league.dataset.sport !== sport;
+        });
+    }
+
+    sports.addEventListener("click", function (event) {
+        var button = event.target.closest("button[data-sport]");
+        if (button) {
+            choice(button.dataset.sport);
+            stored(function () {
+                sessionStorage.setItem(SPORT, button.dataset.sport);
+            });
+        }
+    });
+    var kept = stored(function () {
+        return sessionStorage.getItem(SPORT);
+    });
+    if (kept && sports.querySelector('button[data-sport="' + CSS.escape(kept) + '"]')) {
+        choice(kept);
     }
 
     board.addEventListener("click", function (event) {
@@ -275,8 +310,7 @@
             selection: button.dataset.selection,
             agreed: Number(button.dataset.odds),
             odds: Number(button.dataset.odds),
-            name: row.dataset.names + " \u2014 "
-                + board.tHead.rows[0].cells[button.closest("td").cellIndex].textContent
+            name: row.dataset.names + " \u2014 " + button.dataset.label
         });
         choose(others);
     });

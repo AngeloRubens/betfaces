@@ -22,6 +22,14 @@ public class BoardView {
     @Inject
     private BettingFacade betting;
 
+    /** One competition of a sport, with the outcomes its table offers. */
+    public record Group(String sport, String competition, List<Selection> selections, List<Match> matches) {
+    }
+
+    /** A team and where it stands. */
+    public record Side(String place, String team) {
+    }
+
     private List<Match> matches;
 
     @PostConstruct
@@ -29,8 +37,19 @@ public class BoardView {
         matches = betting.board();
     }
 
-    public List<Match> getMatches() {
-        return matches;
+    public List<Group> getGroups() {
+        List<Selection> selections = List.of(Selection.values());
+        int half = matches.size() / 2;
+        return List.of(new Group("football", "aurora", selections, matches.subList(0, half)),
+                new Group("football", "valli", selections, matches.subList(half, matches.size())));
+    }
+
+    public List<String> getSports() {
+        return List.of("football");
+    }
+
+    public List<Side> sides(Match match) {
+        return List.of(new Side("home", match.home()), new Side("away", match.away()));
     }
 
     /** The crest file of a team: its city, the last word of the name. */
@@ -40,10 +59,6 @@ public class BoardView {
 
     public List<String> getCities() {
         return SimulatedFeed.cities();
-    }
-
-    public Selection[] getSelections() {
-        return Selection.values();
     }
 
     public String label(Selection value) {

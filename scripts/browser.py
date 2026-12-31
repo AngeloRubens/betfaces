@@ -83,6 +83,38 @@ def rows_stacked():
     assert not wrong, "teams not stacked beside their crests: %s" % wrong[:3]
 
 
+def layout():
+    """Sports on the left, events in the middle, slip on the right; on a phone, one column that fits."""
+    box = lambda selector: js("return document.querySelector(arguments[0]).getBoundingClientRect().toJSON()", selector)
+    sports, events, player = box(".sports"), box("#events"), box("#player")
+    assert sports["right"] <= events["left"] and events["right"] <= player["left"], (sports, events, player)
+    assert text("#chip").startswith(SALDO), "no balance in the top bar: %r" % text("#chip")
+    visible = "return [...document.querySelectorAll('.league')].filter(l => !l.hidden).length"
+    leagues = js(visible)
+    assert leagues >= 2, leagues
+    buttons = driver.find_elements(By.CSS_SELECTOR, ".sports button")
+    buttons[1].click()
+    assert js("return [...document.querySelectorAll('.league')].every(l => l.hidden === (l.dataset.sport !== 'football'))")
+    assert buttons[1].get_attribute("aria-pressed") == "true", "the chosen sport is not marked"
+    buttons[0].click()
+    assert js(visible) == leagues, "not every sport came back"
+    driver.save_screenshot("desktop.png")
+    driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride",
+                           {"width": 360, "height": 800, "deviceScaleFactor": 1, "mobile": True})
+    time.sleep(1)
+    assert js("return window.innerWidth") == 360, js("return window.innerWidth")
+    wide = js("""return [...document.querySelectorAll('body *')].filter(e => !e.closest('.sports'))
+        .filter(e => e.getBoundingClientRect().right > 361 && getComputedStyle(e).position !== 'absolute')
+        .map(e => e.tagName + '.' + e.className).slice(0, 5)""")
+    assert js("return document.documentElement.scrollWidth") <= 360 and not wide, "wider than the phone: %s" % wide
+    driver.save_screenshot("phone.png")
+    driver.find_element(By.CSS_SELECTOR, ".slipbar").click()
+    WebDriverWait(driver, 5).until(lambda d: 0 <= box("#slipPanel")["top"] < 400)
+    driver.save_screenshot("phone-slip.png")
+    driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+    js("window.scrollTo({top: 0, behavior: 'instant'})")
+
+
 def offline():
     """Prices that stop arriving must block the slip, and their return must free it."""
     clear()
@@ -402,6 +434,7 @@ try:
         print("socket:", driver.execute_script("return document.getElementById('board').dataset.socket"))
         raise
     rows_stacked()
+    layout()
     play(10)
     assert driver.find_element(By.ID, "slip:key").get_attribute("value") == "", "the slip was not cleared"
     play(50)  # a second bet with another stake must be a new bet

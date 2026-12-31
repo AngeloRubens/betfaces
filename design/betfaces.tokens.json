@@ -1,7 +1,7 @@
 {
   "$description": "BetFaces brand tokens (W3C Design Tokens), layered over the PrimeFaces 17 Aura preset. Import into Figma with Tokens Studio, after PrimeFaces' own aura.dark.tokens.json.",
   "primary": {
-    "base": { "$type": "color", "$value": "#12b76a" }
+    "base": { "$type": "color", "$value": "#7c5cff" }
   },
   "border": {
     "radius": {
@@ -10,12 +10,12 @@
   },
   "betfaces": {
     "odds": {
-      "color": { "$type": "color", "$value": "#ffd84d" },
+      "color": { "$type": "color", "$value": "#7ef0d8" },
       "up": { "$type": "color", "$value": "#1b7f4b" },
       "down": { "$type": "color", "$value": "#9b2c2c" }
     },
     "header": {
-      "background": { "$type": "color", "$value": "#0b5d3b" },
+      "background": { "$type": "color", "$value": "#241a52" },
       "color": { "$type": "color", "$value": "#ffffff" }
     }
   }

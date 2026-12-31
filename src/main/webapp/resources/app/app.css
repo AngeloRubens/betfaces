@@ -1,45 +1,146 @@
 /* Only PrimeFaces design tokens here, so theme, colour scheme and density apply to everything. */
+html { scroll-behavior: smooth; }
 body {
     margin: 0;
     font-family: system-ui, sans-serif;
     background: var(--p-content-background);
     color: var(--p-text-color);
 }
-header {
+.sprite { position: absolute; width: 0; height: 0; }
+.top {
     display: flex;
-    gap: 1rem;
-    align-items: baseline;
-    padding: .75rem 1rem;
+    flex-wrap: wrap;
+    gap: .5rem 1.5rem;
+    align-items: center;
+    padding: .6rem 1rem;
     background: var(--p-betfaces-header-background);
     color: var(--p-betfaces-header-color);
 }
-main { display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem; align-items: flex-start; }
-section { flex: 3 1 36rem; overflow-x: auto; }
-aside { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 1rem; }
-table { width: 100%; border-collapse: collapse; }
-th, td { padding: .3rem .5rem; border-bottom: 1px solid var(--p-content-border-color); text-align: left; }
+.brand { display: flex; gap: .5rem; align-items: center; font-size: 1.3rem; letter-spacing: .02em; }
+.brand svg { width: 2rem; height: 2rem; }
+.top nav { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-right: auto; }
+.top a { color: inherit; text-decoration: none; }
+.top a:hover, .top a:focus-visible { text-decoration: underline; }
+.chip { padding: .3rem .8rem; border-radius: 2rem; border: 1px solid currentColor; font-weight: 700; }
+.demo {
+    margin: 0;
+    padding: .35rem 1rem;
+    font-size: .85rem;
+    border-bottom: 1px solid var(--p-content-border-color);
+    color: var(--p-text-muted-color);
+}
+.layout {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr) 20rem;
+    gap: 1rem;
+    padding: 1rem;
+    align-items: start;
+}
+.sports { display: flex; flex-direction: column; gap: .35rem; position: sticky; top: 1rem; }
+.sports button {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    padding: .55rem .7rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--p-border-radius-md);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.sports button:hover { background: var(--p-content-hover-background); }
+.sports button[aria-pressed="true"] { border-color: var(--p-primary-color); box-shadow: inset 4px 0 var(--p-primary-color); }
+.sports svg, .league h2 svg { width: 1.2rem; height: 1.2rem; flex: none; }
+aside { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.league {
+    margin-bottom: 1rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--p-border-radius-md);
+    overflow: hidden;
+}
+.league h2 {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    margin: 0;
+    padding: .55rem .75rem;
+    font-size: 1rem;
+    background: var(--p-content-hover-background);
+}
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { padding: .35rem .3rem; border-top: 1px solid var(--p-content-border-color); text-align: left; }
+th { font-size: .8rem; color: var(--p-text-muted-color); }
+th.minute { width: 3rem; }
+th.score { width: 4.2rem; }
+th.odd { width: 4.6rem; text-align: center; }
+td.odd { text-align: center; }
+td.score { font-weight: 700; white-space: nowrap; }
 tbody tr:hover { background: var(--p-content-hover-background); }
-.price.p-button { min-width: 4.5rem; justify-content: center; color: light-dark(#7a5200, var(--p-betfaces-odds-color)); }
+.price.p-button {
+    width: 100%;
+    padding-inline: .2rem;
+    justify-content: center;
+    font-weight: 700;
+    color: light-dark(#3b2a9e, var(--p-betfaces-odds-color));
+}
 .price.up { animation: up 1.2s; }
 .price.down { animation: down 1.2s; }
-tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); }
+tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); font-size: .8rem; }
 .bets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
 /* .p-button sets a display of its own, which would otherwise win over the attribute. */
 [hidden] { display: none !important; }
 .crest { width: 1.25rem; height: 1.25rem; flex: none; }
 /* Each team on a line of its own, its crest beside it, and the name never broken. */
-.names { display: flex; flex-direction: column; gap: .2rem; }
-.side { display: flex; gap: .4rem; align-items: center; white-space: nowrap; }
+.names { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.side { display: flex; gap: .4rem; align-items: center; white-space: nowrap; min-width: 0; }
+.name { overflow: hidden; text-overflow: ellipsis; }
 .pick { display: flex; justify-content: space-between; gap: .5rem; align-items: center; margin-bottom: .25rem; }
 .drop { border: 0; background: none; color: inherit; cursor: pointer; font-size: 1.2rem; }
 /* The sign is not text: it is not part of what the slip says. */
 .drop::before { content: "\00d7"; }
 .leg { display: block; }
 .stake, .quick { display: flex; gap: .5rem; }
+.stake { flex-wrap: wrap; }
 .quick { margin-bottom: .5rem; }
 .higher { display: flex; gap: .5rem; align-items: center; margin-top: .5rem; }
 .notice:not([hidden]) { display: flex; gap: .5rem; align-items: center; color: var(--p-orange-500); }
-.price.p-button.picked { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
+.price.p-button.picked { outline: 2px solid var(--p-primary-color); outline-offset: -2px; background: var(--p-highlight-background); }
 .stake .blocked { opacity: .5; cursor: not-allowed; }
+.slipbar { display: none; }
+@media (max-width: 1150px) {
+    .layout { grid-template-columns: 10rem minmax(0, 1fr); }
+    aside { grid-column: 2; }
+}
+@media (max-width: 760px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .5rem .5rem 4.5rem; }
+    aside { grid-column: 1; }
+    .sports { flex-direction: row; overflow-x: auto; position: static; }
+    .sports button[aria-pressed="true"] { box-shadow: inset 0 -3px var(--p-primary-color); }
+    /* A match takes two lines: who plays, then its prices, each with its name. */
+    table, tbody { display: block; }
+    thead { display: none; }
+    tr { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--p-content-border-color); }
+    th, td { display: block; border: 0; box-sizing: border-box; }
+    td.minute { width: 2.5rem; }
+    td.teams { flex: 1 1 calc(100% - 7rem); min-width: 0; }
+    td.score { width: 4.5rem; text-align: right; }
+    td.odd { flex: 1 1 18%; min-width: 0; }
+    td.odd::before { content: attr(data-label); display: block; font-size: .7rem; color: var(--p-text-muted-color); }
+    .slipbar {
+        display: flex;
+        justify-content: center;
+        gap: .6rem;
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 10;
+        padding: .9rem;
+        font-weight: 700;
+        text-decoration: none;
+        background: var(--p-betfaces-header-background);
+        color: var(--p-betfaces-header-color);
+    }
+}
 @keyframes up { from { background: var(--p-betfaces-odds-up); } }
 @keyframes down { from { background: var(--p-betfaces-odds-down); } }

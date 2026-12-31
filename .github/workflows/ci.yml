@@ -71,6 +71,9 @@ jobs:
           name: betfaces-${{ matrix.runtime }}
           path: |
             board.png
+            desktop.png
+            phone.png
+            phone-slip.png
             slip.png
             accumulator.png
             target/betfaces.war
