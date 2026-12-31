@@ -168,7 +168,7 @@ class FilterAndSocketTest {
             }
             return name.equals("hashCode") ? 1 : null;
         });
-        new OddsBroadcaster().add(session);
+        new OddsBroadcaster().add(session, it.betfaces.feed.Sport.FOOTBALL);
         assertEquals(List.of("setMaxTextMessageBufferSize 128", "setMaxBinaryMessageBufferSize 128",
                 "setSendTimeout 5000"), limits);
     }
