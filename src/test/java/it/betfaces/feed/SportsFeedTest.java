@@ -60,6 +60,17 @@ class SportsFeedTest {
     }
 
     @Test
+    void thereIsAlwaysSomethingToBetOnInEverySport() {
+        SimulatedFeed board = new SimulatedFeed(2026, 12, 8, 8);
+        for (int s = 0; s <= 3 * SimulatedFeed.CYCLE_SECONDS; s += 3) {
+            Set<Sport> open = new HashSet<>();
+            board.matches(T0.plusSeconds(s)).stream().filter(match -> !match.odds().isEmpty())
+                    .forEach(match -> open.add(match.sport()));
+            assertEquals(3, open.size(), s + " seconds: only " + open);
+        }
+    }
+
+    @Test
     void aSetGoesToSixWithTwoClearOrToTheSeventhGame() {
         assertEquals(1, Tennis.set(0.5, 6, 4));
         assertEquals(1, Tennis.set(0.5, 7, 6));

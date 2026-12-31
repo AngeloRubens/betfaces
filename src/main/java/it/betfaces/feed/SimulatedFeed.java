@@ -82,9 +82,14 @@ public final class SimulatedFeed implements OddsFeed {
         }
     }
 
-    /** Slots start staggered so that the board is never all at the same minute. */
+    /**
+     * The matches of each sport start staggered over the whole cycle, so that no sport is ever all at
+     * the same point, or all over at once.
+     */
     private long offset(int slot) {
-        return (long) slot * CYCLE_SECONDS / slots;
+        int first = slot >= football + tennis ? football + tennis : slot >= football ? football : 0;
+        int count = slot >= football + tennis ? slots - first : slot >= football ? tennis : football;
+        return (long) (slot - first) * CYCLE_SECONDS / count;
     }
 
     private long round(int slot, long second) {
