@@ -232,7 +232,7 @@ def promotions_checks():
     welcome = {"kind": "WELCOME"}
     assert api(A, "promotions/claim", player, welcome, origin="http://evil.example")[0] == 403
     status, headers, answer = api(A, "promotions/claim", player, welcome)
-    assert status == 200 and answer["wallet"]["balance"] == 1200 and answer["message"] == t("outcome.GRANTED", 200), answer
+    assert status == 200 and answer["wallet"]["balance"] == 1200 and answer["message"] == t("outcome.GRANTED_AMOUNT", 200), answer
     personal(headers)
     status, _, answer = api(A, "promotions/claim", player, welcome)
     assert status == 409 and answer["outcome"] == "ALREADY_CLAIMED" and answer["wallet"]["balance"] == 1200, answer

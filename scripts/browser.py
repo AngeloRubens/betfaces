@@ -130,7 +130,7 @@ def promotions():
     code.send_keys("faces25")
     driver.find_element(By.CSS_SELECTOR, "[id='promo:redeem']").click()
     WebDriverWait(driver, 10).until(lambda d: balance() == before + 25)
-    assert t("outcome.GRANTED", 25) in text("[id=messages]"), text("[id=messages]")
+    assert t("outcome.GRANTED_AMOUNT", 25) in text("[id=messages]"), text("[id=messages]")
     driver.find_element(By.CSS_SELECTOR, "[id='promo:redeem']").click()
     WebDriverWait(driver, 10).until(lambda d: t("outcome.ALREADY_CLAIMED") in text("[id=messages]"))
     assert balance() == before + 25, "a coupon was given twice"

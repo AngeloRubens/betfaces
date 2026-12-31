@@ -10,6 +10,18 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | PrimeFaces | 17.0.0-M3 |
 | OmniFaces | 5.6.1 (5.5.8 su Quarkus) |
 
+## Cosa c'è
+
+Calcio (1 X 2, over/under 2.5 gol), tennis (vincente, con set e game) e basket (vincente, over/under
+punti). La barra degli sport filtra nel browser, senza chiedere nulla al server. Le multiple possono
+unire sport diversi.
+
+Bonus di benvenuto, bonus giornaliero, tre coupon di prova (`BENVENUTO100`, `TRIPLETTA50`, `FACES25`)
+e due premi (prima vincita, multipla vincente). Sono gettoni senza valore. Ognuno si ritira una volta,
+solo con una POST, anche se si clicca due volte. Stanno nel `BetStore`: valgono per il nodo, e dopo due
+ore di inattività l'account può essere dimenticato, insieme a ciò che aveva ritirato. Cancellando il
+cookie si diventa un giocatore nuovo.
+
 ## Davanti a un CDN
 Gli stemmi arrivano da jsDelivr (`CDNResourceHandler` di OmniFaces), che serve questo repository al tag
 indicato in `web.xml`: dopo aver modificato uno stemma serve un tag nuovo. Il browser di chi visita
@@ -69,6 +81,8 @@ completo, insieme a un `BetStore` condiviso.
 | POST | `/api/wallet` | saldo e giocate; assegna il cookie d'identità a chi non l'ha |
 | GET | `/api/wallet` | saldo e giocate di chi ha il cookie, altrimenti 401; `private, no-store` |
 | POST | `/api/bets` | `{"key": "<uuid>", "stake": 10, "takeHigher": false, "picks": [{"matchId": "0-1", "selection": "HOME", "odds": 200}]}` |
+| GET | `/api/promotions` | bonus, coupon e premi, con quelli già ritirati; `private, no-store` |
+| POST | `/api/promotions/claim` | `{"kind": "COUPON", "code": "FACES25"}`; `kind`: `WELCOME`, `DAILY`, `COUPON`, `PRIZE` |
 
 Le POST richiedono l'header `Origin` dello stesso sito (o `Sec-Fetch-Site: same-origin`). Davanti a un
 CDN tutto ciò che è sotto `/api/`, tranne `/api/board`, va passato senza cache e con il suo cookie.
@@ -90,7 +104,7 @@ viaggiano in cookie, il resto resta nel browser. Lo schema predefinito segue il 
 
 - `InMemoryBetStore` è locale al nodo: saldo e giocate **non** si spostano tra nodi e si perdono al
   riavvio. Serve un adattatore distribuito (per esempio Redis).
-- Le quote cambiano solo con il minuto di gioco (ogni 4 secondi).
+- Le quote cambiano solo a passi: minuto di calcio e azione di basket ogni 4 secondi, game di tennis ogni 9.
 - Nessuna protezione da bot o abusi.
 - Un client WebSocket che smette di leggere perde il posto, ma su GlassFish e Quarkus la connessione
   TCP può restare aperta: va chiusa dal proxy.
@@ -104,7 +118,7 @@ cookie è `Secure`.
 ## Eseguire
 
 La build, i test e l'avvio su due nodi avvengono in GitHub Actions (`.github/workflows/ci.yml`).
-L'artefatto `betfaces` contiene WAR, log e una schermata. Gli stessi passi in locale:
+Gli artefatti `betfaces-<runtime>` contengono WAR, log e schermate. Gli stessi passi in locale:
 
 ```bash
 mvn verify
@@ -113,4 +127,10 @@ python3 -I scripts/e2e.py
 scripts/glassfish.sh stop
 ```
 
-Variabili: `BETFACES_SECRET` (almeno 32 byte), `BETFACES_SEED`, `BETFACES_MATCHES`.
+Variabili: `BETFACES_SECRET` (almeno 32 byte), `BETFACES_SEED`, `BETFACES_MATCHES` (partite di calcio,
+12 di norma; tennis e basket ne hanno 8).
+
+### In un Codespace
+
+`.devcontainer/devcontainer.json` prepara Java 21 e Maven, compila, avvia `scripts/glassfish.sh` e
+inoltra la porta 8080. Non è stato ancora provato in un Codespace.
