@@ -33,12 +33,19 @@
                     </thead>
                     <tbody>
                         <ui:repeat value="#{board.matches}" var="m">
-                            <tr data-slot="#{m.slot}" data-id="#{m.id}">
+                            <tr data-slot="#{m.slot}" data-id="#{m.id}" data-names="#{m.home} - #{m.away}">
                                 <td class="minute">#{m.finished ? 'Fine' : m.minute}</td>
                                 <td class="teams">
-                                    <h:graphicImage library="crests" name="#{board.crest(m.home)}" alt="" styleClass="crest home"/>
-                                    <span class="names">#{m.home} - #{m.away}</span>
-                                    <h:graphicImage library="crests" name="#{board.crest(m.away)}" alt="" styleClass="crest away"/>
+                                    <div class="names">
+                                        <div class="side">
+                                            <h:graphicImage library="crests" name="#{board.crest(m.home)}" alt="" styleClass="crest home"/>
+                                            <span class="name home">#{m.home}</span>
+                                        </div>
+                                        <div class="side">
+                                            <h:graphicImage library="crests" name="#{board.crest(m.away)}" alt="" styleClass="crest away"/>
+                                            <span class="name away">#{m.away}</span>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="score">#{m.homeGoals} - #{m.awayGoals}</td>
                                 <ui:repeat value="#{board.selections}" var="s">

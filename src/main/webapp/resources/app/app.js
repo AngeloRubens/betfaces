@@ -268,7 +268,7 @@
             selection: button.dataset.selection,
             agreed: Number(button.dataset.odds),
             odds: Number(button.dataset.odds),
-            name: row.querySelector(".names").textContent + " \u2014 "
+            name: row.dataset.names + " \u2014 "
                 + board.tHead.rows[0].cells[button.closest("td").cellIndex].textContent
         });
         choose(others);
@@ -383,7 +383,9 @@
         }
         row.dataset.id = match.id;
         row.querySelector(".minute").textContent = match.finished ? "Fine" : match.minute;
-        row.querySelector(".names").textContent = match.home + " - " + match.away;
+        row.dataset.names = match.home + " - " + match.away;
+        row.querySelector(".name.home").textContent = match.home;
+        row.querySelector(".name.away").textContent = match.away;
         crest(row.querySelector("img.home"), match.home);
         crest(row.querySelector("img.away"), match.away);
         row.querySelector(".score").textContent = match.score;

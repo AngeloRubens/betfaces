@@ -61,6 +61,22 @@ def reload():
     loaded()
 
 
+def rows_stacked():
+    """Two teams on two lines, each beside its own crest, and no name broken over two lines."""
+    wrong = js("""return [...document.querySelectorAll('#board tbody tr[data-id]')].filter(row => {
+        const sides = [...row.querySelectorAll('.side')];
+        if (sides.length !== 2) { return true; }
+        const boxes = sides.map(side => {
+            const img = side.querySelector('img').getBoundingClientRect(), name = side.querySelector('.name');
+            const text = name.getBoundingClientRect();
+            return {img, text, one: name.getClientRects().length === 1 && text.height < 2 * parseFloat(getComputedStyle(name).lineHeight || 24)};
+        });
+        return boxes.some(b => !b.one || b.img.right > b.text.left + 1 || b.img.bottom < b.text.top || b.img.top > b.text.bottom)
+            || boxes[1].text.top < boxes[0].text.bottom - 1;
+    }).map(row => row.dataset.names)""")
+    assert not wrong, "teams not stacked beside their crests: %s" % wrong[:3]
+
+
 def offline():
     """Prices that stop arriving must block the slip, and their return must free it."""
     clear()
@@ -355,6 +371,7 @@ try:
         print("scripts:", driver.execute_script("return [...document.scripts].map(s => s.src)"))
         print("socket:", driver.execute_script("return document.getElementById('board').dataset.socket"))
         raise
+    rows_stacked()
     play(10)
     assert driver.find_element(By.ID, "key").get_attribute("value") == "", "the slip was not cleared"
     play(50)  # a second bet with another stake must be a new bet
