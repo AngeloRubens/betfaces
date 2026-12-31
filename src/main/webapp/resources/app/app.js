@@ -122,13 +122,13 @@
         }
         slip.picks.forEach(function (pick) {
             var found = problem(pick);
-            var text = found ? found.text : pick.moved;
+            var note = found ? found.text : pick.moved;
             if (found) {
                 result.blocked = true;
                 result.acceptable = result.acceptable || Boolean(found.live);
             }
-            if (text) {
-                result.notes.push(slip.picks.length > 1 ? pick.name + ": " + text : text);
+            if (note) {
+                result.notes.push(slip.picks.length > 1 ? pick.name + ": " + note : note);
             }
         });
         return result;
@@ -178,14 +178,14 @@
         lines.forEach(function (line, index) {
             var row = document.createElement("div");
             row.className = "pick";
-            var text = document.createElement("span");
-            text.textContent = line;
+            var label = document.createElement("span");
+            label.textContent = line;
             var remove = document.createElement("button");
             remove.type = "button";
             remove.className = "drop";
             remove.dataset.index = index;
             remove.setAttribute("aria-label", text("slip-remove", line));
-            row.append(text, remove);
+            row.append(label, remove);
             box.append(row);
         });
     }
