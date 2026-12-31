@@ -27,7 +27,7 @@
          removing the parameter below makes every page fail. -->
     <context-param>
         <param-name>org.omnifaces.CDN_RESOURCE_HANDLER_URLS</param-name>
-        <param-value>crests:*=https://cdn.jsdelivr.net/gh/AngeloRubens/quotaviva@crests-1/src/main/webapp/resources/crests/*</param-value>
+        <param-value>crests:*=https://cdn.jsdelivr.net/gh/AngeloRubens/betfaces@crests-1/src/main/webapp/resources/crests/*</param-value>
     </context-param>
     <!-- Every resource URL carries a version (see faces-config.xml), so a year is safe (milliseconds). -->
     <context-param>
