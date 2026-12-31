@@ -35,6 +35,7 @@
     var sent = stored(function () {
         return JSON.parse(sessionStorage.getItem(SENT));
     }) || {};
+    var loaded = false;
     var full = false;
 
     /** Runs a storage access; the browser may refuse them all, and the board must work without. */
@@ -324,18 +325,27 @@
 
     /** A bet the wallet shows was placed, whether or not its answer ever came. */
     function settleSent() {
+        if (!loaded) {
+            return;
+        }
         Object.keys(sent).forEach(function (key) {
             if (document.querySelector('.bets li[data-key="' + CSS.escape(key) + '"]')) {
                 var placed = sent[key];
-                delete sent[key];
-                saveSent();
+                forget(key);
                 cleared(key, placed);
             }
         });
     }
 
+    function forget(key) {
+        delete sent[key];
+        saveSent();
+    }
+
     window.quotavivaClear = function (key) {
-        cleared(key, sent[key] || []);
+        var placed = sent[key] || [];
+        forget(key); // the wallet shows it too: the same outcome chosen again from now on is another bet
+        cleared(key, placed);
     };
 
     function cleared(key, was) {
@@ -436,6 +446,7 @@
     });
     window.addEventListener("load", function () {
         slip = slip || restored();
+        loaded = true; // before this, settling would miss the slip still to be restored
         var kept = slip && slip.stake;
         render();
         $(function () { // PrimeFaces builds its widgets in ready callbacks, which may run after load
