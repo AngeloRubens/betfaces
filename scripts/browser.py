@@ -96,7 +96,12 @@ def accumulator():
     assert text("#win") == expected, (text("#win"), expected)
     bets = js(BETS)
     js("document.getElementById('play').click()")
-    WebDriverWait(driver, 5).until(lambda d: js(BETS) == bets + 1)
+    try:
+        WebDriverWait(driver, 5).until(lambda d: js(BETS) == bets + 1)
+    except Exception:
+        print("bets before", bets, "now", js(BETS), "legs", value("legs"), "notice", text("#notice"),
+              "messages", text("[id=messages]"), "console", driver.get_log("browser"))
+        raise
     newest = js("return document.querySelector('.bets li')")
     assert len(newest.find_elements(By.CSS_SELECTOR, ".leg")) == 2 and "multipla a" in newest.text, newest.text
     WebDriverWait(driver, 5).until(lambda d: value("legs") == "")
