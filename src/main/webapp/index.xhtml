@@ -39,9 +39,15 @@
                                 <td class="score">#{m.homeGoals} - #{m.awayGoals}</td>
                                 <ui:repeat value="#{board.selections}" var="s">
                                     <td>
-                                        <button type="button" class="price p-button p-component p-button-secondary" data-selection="#{s}"
-                                                data-odds="#{m.odds[s]}"
-                                                disabled="#{empty m.odds[s] ? 'disabled' : null}">#{board.price(m.odds[s])}</button>
+                                        <!-- Two buttons: MyFaces writes disabled="" for a null value. -->
+                                        <ui:fragment rendered="#{not empty m.odds[s]}">
+                                            <button type="button" data-selection="#{s}" data-odds="#{m.odds[s]}"
+                                                    class="price p-button p-component p-button-secondary">#{board.price(m.odds[s])}</button>
+                                        </ui:fragment>
+                                        <ui:fragment rendered="#{empty m.odds[s]}">
+                                            <button type="button" data-selection="#{s}" data-odds="" disabled="disabled"
+                                                    class="price p-button p-component p-button-secondary">#{board.price(m.odds[s])}</button>
+                                        </ui:fragment>
                                     </td>
                                 </ui:repeat>
                             </tr>
