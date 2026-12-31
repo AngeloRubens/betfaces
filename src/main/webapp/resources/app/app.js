@@ -545,6 +545,10 @@
     }
 
     var expected = 1; // the number of the next message on this connection
+    // A connection can die without a close event: after this long without a message, open another.
+    var SILENT_AFTER = 10000;
+    var delay = 1000;
+    var heard = 0;
 
     /** One connection while the tab is shown, none while it is hidden. */
     function connect() {
