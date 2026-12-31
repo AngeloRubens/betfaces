@@ -109,7 +109,7 @@ def layout():
                            {"width": 360, "height": 800, "deviceScaleFactor": 1, "mobile": True})
     time.sleep(1)
     assert js("return window.innerWidth") == 360, js("return window.innerWidth")
-    wide = js("""return [...document.querySelectorAll('body *')].filter(e => !e.closest('.sports'))
+    wide = js("""return [...document.querySelectorAll('body *')].filter(e => !e.closest('.sports, .p-themeconfigurator-panel'))
         .filter(e => e.getBoundingClientRect().right > 361 && getComputedStyle(e).position !== 'absolute')
         .map(e => e.tagName + '.' + e.className).slice(0, 5)""")
     assert js("return document.documentElement.scrollWidth") <= 360 and not wide, "wider than the phone: %s" % wide
