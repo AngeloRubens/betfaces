@@ -22,14 +22,32 @@
 
     // The slip lives in the browser and survives a reload; the server checks it all again.
     var STORE = "quotaviva.slip";
-    var slip = null; // {key, matchId, selection, odds, name}: odds is the price the player agreed to
+    // {key, matchId, selection, agreed, odds, name, stake}: agreed is the player's price, odds the one to bet at.
+    var slip = null;
+
+    /** Runs a storage access; the browser may refuse them all, and the board must work without. */
+    function stored(access) {
+        try {
+            return access();
+        } catch (ignored) {
+            return null;
+        }
+    }
 
     function save() {
-        if (slip) {
+        stored(function () {
             sessionStorage.setItem(STORE, JSON.stringify(slip));
-        } else {
-            sessionStorage.removeItem(STORE);
-        }
+        });
+    }
+
+    /** The slip of before the reload, or null for anything this page did not write. */
+    function restored() {
+        var old = stored(function () {
+            return JSON.parse(sessionStorage.getItem(STORE));
+        });
+        return old && [old.key, old.matchId, old.selection, old.name].every(function (value) {
+            return typeof value === "string";
+        }) && [old.agreed, old.odds].every(Number.isInteger) ? old : null;
     }
 
     function cell() {
@@ -47,8 +65,8 @@
         if (!live) {
             return {text: "Mercato sospeso."};
         }
-        if (live > slip.odds && field("higher").checked) {
-            slip.moved = "Quota salita: " + price(slip.odds) + " \u2192 " + price(live);
+        if (live !== slip.odds && live >= slip.agreed && field("higher").checked) {
+            slip.moved = live === slip.agreed ? null : "Quota salita: " + price(slip.agreed) + " \u2192 " + price(live);
             slip.odds = live;
             save();
         }
@@ -91,6 +109,13 @@
         play.setAttribute("aria-disabled", String(Boolean(found)));
     }
 
+    function keepStake() {
+        if (slip) {
+            slip.stake = stake();
+            save();
+        }
+    }
+
     function choose(next) {
         slip = next;
         save();
@@ -111,6 +136,8 @@
             key: newKey(),
             matchId: row.dataset.id,
             selection: button.dataset.selection,
+            stake: stake(),
+            agreed: Number(button.dataset.odds),
             odds: Number(button.dataset.odds),
             name: row.querySelector(".teams").textContent + " \u2014 "
                 + board.tHead.rows[0].cells[button.closest("td").cellIndex].textContent
@@ -123,13 +150,14 @@
         var quick = event.target.closest("button[data-stake]");
         if (quick) {
             PF("stakeInput").setValue(quick.dataset.stake);
+            keepStake();
             render();
         } else if (event.target.id === "remove") {
             choose(null);
         } else if (event.target.id === "acceptOdds") {
             var button = cell();
             if (button && Number(button.dataset.odds)) {
-                slip.odds = Number(button.dataset.odds);
+                slip.agreed = slip.odds = Number(button.dataset.odds);
                 slip.moved = null;
                 save();
             }
@@ -138,7 +166,10 @@
     });
 
     ["input", "keyup", "change"].forEach(function (type) {
-        form.addEventListener(type, render);
+        form.addEventListener(type, function () {
+            keepStake();
+            render();
+        });
     });
 
     window.quotavivaReady = function () {
@@ -193,17 +224,26 @@
         };
     }
 
-    field("higher").checked = localStorage.getItem("quotaviva.higher") === "true";
+    field("higher").checked = stored(function () {
+        return localStorage.getItem("quotaviva.higher");
+    }) === "true";
     field("higher").addEventListener("change", function () {
-        localStorage.setItem("quotaviva.higher", String(this.checked));
+        var checked = String(this.checked);
+        stored(function () {
+            localStorage.setItem("quotaviva.higher", checked);
+        });
         render();
     });
-    try {
-        slip = JSON.parse(sessionStorage.getItem(STORE));
-    } catch (ignored) {
-        slip = null;
-    }
-    // The stake widget is built after this script: render once the page is complete.
-    window.addEventListener("load", render);
+    window.addEventListener("load", function () {
+        slip = slip || restored();
+        var kept = slip && slip.stake;
+        render();
+        $(function () { // PrimeFaces builds its widgets in ready callbacks, which may run after load
+            if (kept) {
+                PF("stakeInput").setValue(kept);
+                render();
+            }
+        });
+    });
     connect();
 }());

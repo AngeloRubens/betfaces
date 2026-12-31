@@ -105,7 +105,9 @@ public class BoardView {
             case ODDS_CHANGED -> "La quota è cambiata: ricontrolla la schedina";
             case MARKET_CLOSED -> "Mercato chiuso";
             case INVALID -> parse(selection) == null ? "Scegli prima una quota"
-                    : "Schedina non valida: punta da 1 a " + BettingService.MAX_STAKE;
+                    : stake == null || stake < 1 || stake > BettingService.MAX_STAKE
+                    ? "Schedina non valida: punta da 1 a " + BettingService.MAX_STAKE
+                    : "Schedina già giocata: scegli di nuovo la quota";
             case INSUFFICIENT_FUNDS -> "Gettoni insufficienti";
             case TOO_MANY_OPEN -> "Hai troppe giocate aperte";
             case STORE_FULL -> "Demo al completo, riprova più tardi";

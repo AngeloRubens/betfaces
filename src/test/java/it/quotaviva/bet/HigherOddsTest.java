@@ -103,4 +103,12 @@ class HigherOddsTest {
         assertFalse(store.accept("u", key, 900));
         assertEquals(200, store.bets("u").getFirst().odds());
     }
+
+    @Test
+    void theBetStartsFromTheHigherPriceTaken() {
+        quoted = 230;
+        later = 225;
+        assertEquals(BettingService.Result.PLACED, place(true));
+        assertEquals(230, resolved().odds());
+    }
 }

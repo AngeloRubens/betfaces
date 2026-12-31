@@ -12,9 +12,9 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 
 ## Schedina
 Vive nel browser e resta dopo un ricaricamento; il server ricontrolla tutto al momento della giocata.
-Se la quota si muove, il mercato si sospende o la partita finisce, "Gioca" si blocca e la schedina lo
-dice. Le quote migliori si possono accettare in automatico. C'è la vincita potenziale e ci sono le
-puntate rapide. La giocata multipla non c'è.
+Se la quota si muove, il mercato si sospende o la partita finisce, "Gioca" si blocca all'arrivo
+dell'aggiornamento e la schedina lo dice. Le quote migliori si possono accettare in automatico. C'è la
+vincita potenziale e ci sono le puntate rapide. La giocata multipla non c'è.
 
 ## Runtime
 

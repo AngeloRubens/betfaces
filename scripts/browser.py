@@ -65,10 +65,15 @@ def slip_features():
     move(agreed - 1)
     assert "Quota cambiata" in text("#notice") and blocked(), "a lower price went unnoticed"
     driver.save_screenshot("slip.png")
-    bets = js(BETS)
+    js("""window.sent = 0;
+          const send = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.send = function (body) {
+              if (String(body).includes("faces.source=play")) { window.sent++; }
+              return send.apply(this, arguments);
+          };""")
     js("document.getElementById('play').click()")
     time.sleep(1.5)
-    assert js(BETS) == bets, "a bet was placed at a price the player had not agreed to"
+    assert js("return window.sent") == 0, "a blocked slip was sent"
     js("document.getElementById('acceptOdds').click()")
     assert int(value("odds")) == agreed - 1 and not blocked(), "the new price was not accepted"
     move(agreed + 20)
@@ -76,6 +81,8 @@ def slip_features():
     js("document.getElementById('higher').click()")
     assert int(value("odds")) == agreed + 20 and not blocked(), "the better price was not taken"
     assert "Quota salita" in text("#notice"), text("#notice")
+    move(agreed + 5)
+    assert int(value("odds")) == agreed + 5 and not blocked(), "a price above the agreed one was refused"
     move(None)
     assert "sospeso" in text("#notice") and blocked(), "a suspended market looks open"
     move(agreed + 20)
@@ -84,6 +91,18 @@ def slip_features():
     WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
     assert value("key") == before[0], "the slip was lost on reload"
     assert js("return document.getElementById('higher').checked"), "the preference was lost on reload"
+    WebDriverWait(driver, 5).until(lambda d: value("stake_input") == "50")  # the stake comes back too
+    # With the box ticked the server itself takes the higher price: here the page shows one that is too low.
+    clear()
+    bets = js(BETS)
+    js("const b = " + button + "; b.dataset.odds = Math.floor(b.dataset.odds * 0.6); b.click()")
+    js("document.getElementById('play').click()")
+    WebDriverWait(driver, 5).until(lambda d: js(BETS) == bets + 1)
+    js("sessionStorage.setItem('quotaviva.slip', '{}')")
+    driver.refresh()
+    WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
+    assert text("#slipText") == "Scegli una quota.", "a slip this page did not write was restored"
+    js(button + ".click()")
     js("""const s = JSON.parse(sessionStorage.getItem('quotaviva.slip')); s.matchId = 'gone';
           sessionStorage.setItem('quotaviva.slip', JSON.stringify(s))""")
     driver.refresh()
@@ -95,6 +114,19 @@ def slip_features():
     js(button + ".click()")
     js(button + ".click()")
     assert value("key") == "", "a second click did not take the price off"
+
+
+def blocked_storage():
+    """A browser may refuse all storage: the slip and the live board must work without it."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        ['getItem', 'setItem', 'removeItem'].forEach(function (name) {
+            Storage.prototype[name] = function () { throw new DOMException('blocked', 'SecurityError'); };
+        });"""})
+    driver.get("http://localhost:8080/")
+    board = text("#board tbody")
+    WebDriverWait(driver, 15).until(lambda d: text("#board tbody") != board)
+    js("document.querySelector('#board tbody button.price:not([disabled])').click()")
+    assert value("key") and text("#slipText") != "Scegli una quota.", "no slip without storage"
 
 
 def play(stake):
@@ -164,6 +196,8 @@ try:
     errors = [entry for entry in driver.get_log("browser") if entry["level"] == "SEVERE"]
     assert not errors, errors
     driver.save_screenshot("board.png")
+    driver.switch_to.new_window("tab")
+    blocked_storage()
     print("browser checks passed")
 finally:
     driver.quit()
