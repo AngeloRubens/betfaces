@@ -134,6 +134,42 @@ def lost_answer():
     WebDriverWait(driver, 5).until(lambda d: value("legs") == "")
 
 
+def bet_again():
+    """A bet already answered must not touch what is chosen next, but one lost over a reload must leave."""
+    for _ in range(10):
+        reload()
+        clear()
+        # Chosen again at the very moment the answer empties the slip.
+        js("""const clear = window.quotavivaClear, b = document.querySelector('#board tbody button.price:not([disabled])');
+              window.quotavivaClear = function (key) { clear(key); window.answered = key; b.click(); };
+              b.click();
+              document.getElementById('play').click();
+              window.before = [sessionStorage.getItem('quotaviva.slip'), sessionStorage.getItem('quotaviva.sent')];""")
+        time.sleep(3.5)
+        if js("return window.answered"):
+            break
+    else:
+        raise AssertionError("no bet was placed: %r" % text("[id=messages]"))
+    assert value("legs"), "the same outcome chosen again was taken off the slip"
+    # As if the answer had been lost after another choice: the bet is in the wallet, its pick still in the slip.
+    slip, sent = js("return window.before")
+    # The second time on a page still loading, whose slip is not restored yet when the wallet is first read.
+    for script in ("", """const add = window.addEventListener;
+            window.addEventListener = function (type, listener, options) {
+                add.call(window, type, type === 'load' ? e => setTimeout(() => listener(e), 2500) : listener, options);
+            };"""):
+        js("""const s = JSON.parse(arguments[0]);
+              s.key = '00000000-0000-4000-8000-000000000000';
+              s.picks.push(Object.assign({}, s.picks[0], {matchId: 'later'}));
+              sessionStorage.setItem('quotaviva.slip', JSON.stringify(s));
+              sessionStorage.setItem('quotaviva.sent', arguments[1] || '{}');""", slip, sent)
+        added = driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": script})
+        reload()
+        WebDriverWait(driver, 8).until(lambda d: value("legs").startswith("later:") and "," not in value("legs"))
+        driver.execute_cdp_cmd("Page.removeScriptToEvaluateOnNewDocument", added)
+    clear()
+
+
 def slip_features():
     """What the slip does on its own, with the live push stopped so that the test sets the prices."""
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
@@ -236,6 +272,7 @@ def slip_features():
     offline()
     accumulator()
     lost_answer()
+    bet_again()
 
 
 def blocked_storage():
