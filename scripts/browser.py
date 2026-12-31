@@ -64,6 +64,7 @@ def slip_features():
 
     move(agreed - 1)
     assert "Quota cambiata" in text("#notice") and blocked(), "a lower price went unnoticed"
+    driver.save_screenshot("slip.png")
     bets = js(BETS)
     js("document.getElementById('play').click()")
     time.sleep(1.5)
@@ -94,7 +95,6 @@ def slip_features():
     js(button + ".click()")
     js(button + ".click()")
     assert value("key") == "", "a second click did not take the price off"
-    driver.save_screenshot("slip.png")
 
 
 def play(stake):
