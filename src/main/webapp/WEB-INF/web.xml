@@ -21,6 +21,12 @@
         <param-name>org.omnifaces.VERSIONED_RESOURCE_HANDLER_VERSION</param-name>
         <param-value>#{assets.version}</param-value>
     </context-param>
+    <!-- Team crests come from jsDelivr, which serves this public repository. The tag is their version:
+         after changing a crest, push a new tag and name it here. Remove this to serve them locally. -->
+    <context-param>
+        <param-name>org.omnifaces.CDN_RESOURCE_HANDLER_URIS</param-name>
+        <param-value>crests:*=https://cdn.jsdelivr.net/gh/AngeloRubens/quotaviva@crests-1/src/main/webapp/resources/crests/*</param-value>
+    </context-param>
     <!-- Every resource URL carries a version (see faces-config.xml), so a year is safe (milliseconds). -->
     <context-param>
         <param-name>com.sun.faces.defaultResourceMaxAge</param-name>

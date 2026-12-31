@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end checks against two running nodes. Standard library only."""
-import base64, gzip, html, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, gzip, pathlib, html, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 
 A, B = ("localhost", 8080), ("localhost", 9080)
 PATH = "/"  # GlassFish Embedded deploys a single application at the root
@@ -205,7 +205,12 @@ def main():
         assert error.code == 403, error.code
 
     for source in re.findall(r'data-src="([^"]+)"', page):
-        assert "crests" in source, source
+        # From the CDN, and the very file of this build: a crest changed without a new tag fails here.
+        assert source.startswith("https://cdn.jsdelivr.net/gh/"), source
+        local = pathlib.Path(__file__).resolve().parent.parent / "src/main/webapp/resources/crests"
+        with urllib.request.urlopen(source, timeout=30) as response:
+            assert response.headers["Content-Type"].startswith("image/svg+xml"), response.headers["Content-Type"]
+            assert response.read() == (local / source.rsplit("/", 1)[1]).read_bytes(), "stale crest: " + source
     for _ in range(3):  # a match may end between the two
         boards = [websocket_board(node) for node in (A, B)]
         if [m["id"] for m in boards[0]] == [m["id"] for m in boards[1]]:
