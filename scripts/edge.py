@@ -18,12 +18,15 @@ def get(cookie):
 
 
 def main():
-    for _ in range(30):
+    for _ in range(60):
         try:
             page, _ = get(None)
             break
-        except OSError:
+        except OSError as error:
+            failure = error
             time.sleep(1)
+    else:
+        sys.exit("the cache does not answer: %s" % failure)
     reply, cookies = e2e.wallet(EDGE, None, page)
     player = next(c for c in cookies if c.startswith("qv_id=")).split(";")[0]
     assert "1000 gettoni" in reply, reply[:2000]
