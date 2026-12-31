@@ -30,6 +30,7 @@
                 <a href="#events">#{msg['nav.events']}</a>
                 <a href="#slipPanel">#{msg['slip.title']}</a>
                 <a href="#myBets">#{msg['nav.bets']}</a>
+                <a href="#promos">#{msg['nav.promotions']}</a>
             </nav>
             <span id="chip" class="chip" hidden="hidden"></span>
         </header>
@@ -160,6 +161,41 @@
                     <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
                     <p:poll id="poll" interval="2" process="@this" update="wallet" global="false"/>
                 </h:form>
+                </div>
+                <div id="promos">
+                    <p:card id="promoCard" header="#{msg['promo.title']}">
+                        <h:form id="promo">
+                            <div class="offers">
+                                <p:commandButton id="welcome" value="#{msg['promo.welcome']} +#{promotions.welcomeAmount}"
+                                                 action="#{promotions.welcome}" process="@this" update=":messages :account:wallet"
+                                                 styleClass="p-button-outlined p-button-sm"/>
+                                <p:commandButton id="daily" value="#{msg['promo.daily']} +#{promotions.dailyAmount}"
+                                                 action="#{promotions.daily}" process="@this" update=":messages :account:wallet"
+                                                 styleClass="p-button-outlined p-button-sm"/>
+                            </div>
+                            <div class="coupon">
+                                <p:outputLabel for="code" value="#{msg['promo.coupon']}"/>
+                                <p:inputText id="code" value="#{promotions.code}" maxlength="40" autocomplete="off"/>
+                                <p:commandButton id="redeem" value="#{msg['promo.redeem']}" action="#{promotions.coupon}"
+                                                 process="@this code" update=":messages :account:wallet"
+                                                 styleClass="p-button-sm"/>
+                            </div>
+                            <p:message id="codeMessage" for="code" display="text"/>
+                            <p class="codes">#{msg['promo.codes']}
+                                <ui:repeat id="coupons" value="#{promotions.coupons}" var="c"><code>#{c.code}</code> </ui:repeat>
+                            </p>
+                            <ul class="prizes">
+                                <ui:repeat id="prizes" value="#{promotions.prizes}" var="prize">
+                                    <li>
+                                        <span>#{msg['promo.prize.'.concat(prize.code)]} +#{prize.amount}</span>
+                                        <p:commandButton id="claim" value="#{msg['promo.claim']}" action="#{promotions.prize(prize.code)}"
+                                                         process="@this" update=":messages :account:wallet"
+                                                         styleClass="p-button-outlined p-button-sm"/>
+                                    </li>
+                                </ui:repeat>
+                            </ul>
+                        </h:form>
+                    </p:card>
                 </div>
                 <!-- PrimeFaces 17 theme settings: kept in the browser, nothing on the server. -->
                 <pc:themeConfigurator/>

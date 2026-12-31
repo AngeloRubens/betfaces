@@ -12,13 +12,17 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonValue;
 
+import it.betfaces.app.Claim;
+import it.betfaces.app.ClaimResult;
 import it.betfaces.app.PlaceBet;
+import it.betfaces.app.Promotion;
 import it.betfaces.app.PlaceResult;
 import it.betfaces.app.Texts;
 import it.betfaces.app.Wallet;
 import it.betfaces.bet.Bet;
 import it.betfaces.bet.Leg;
 import it.betfaces.bet.Pick;
+import it.betfaces.bet.Rewards;
 
 /** Wire format of the API. */
 final class ApiJson {
@@ -78,6 +82,38 @@ final class ApiJson {
         return Json.createObjectBuilder()
                 .add("outcome", result.outcome().name())
                 .add("message", Texts.of(result.outcome()))
+                .add("wallet", wallet(wallet))
+                .build().toString();
+    }
+
+    static Optional<Claim> claim(String body) {
+        try (JsonReader reader = Json.createReader(new StringReader(body))) {
+            JsonObject object = reader.readObject();
+            return Optional.of(new Claim(Rewards.Kind.valueOf(object.getString("kind")), object.getString("code", "")));
+        }
+        // Not JSON, no kind, or one there is not.
+        catch (JsonException | NullPointerException | ClassCastException | IllegalArgumentException
+                | IllegalStateException e) {
+            return Optional.empty();
+        }
+    }
+
+    static String promotions(List<Promotion> promotions) {
+        JsonArrayBuilder array = Json.createArrayBuilder();
+        for (Promotion promotion : promotions) {
+            array.add(Json.createObjectBuilder()
+                    .add("kind", promotion.offer().kind().name())
+                    .add("code", promotion.offer().code())
+                    .add("amount", promotion.offer().amount())
+                    .add("claimed", promotion.claimed()));
+        }
+        return array.build().toString();
+    }
+
+    static String claimed(ClaimResult result, Wallet wallet) {
+        return Json.createObjectBuilder()
+                .add("outcome", result.outcome().name())
+                .add("message", Texts.of(result))
                 .add("wallet", wallet(wallet))
                 .build().toString();
     }

@@ -35,6 +35,11 @@ public final class Texts {
                 : get("outcome." + outcome.name());
     }
 
+    /** A claim's answer says how much came in. */
+    public static String of(ClaimResult result) {
+        return result.outcome() == Outcome.GRANTED ? get("outcome.GRANTED", result.amount()) : of(result.outcome());
+    }
+
     public static String status(Bet.Status value) {
         return get("status." + value.name());
     }

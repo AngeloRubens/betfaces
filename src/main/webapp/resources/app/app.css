@@ -111,6 +111,12 @@ tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); 
 /* The sign is not text: it is not part of what the slip says. */
 .drop::before { content: "\00d7"; }
 .leg { display: block; }
+.offers, .coupon { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.coupon { margin-top: .75rem; }
+.coupon input { min-width: 0; flex: 1 1 8rem; }
+.codes { font-size: .85rem; color: var(--p-text-muted-color); }
+.prizes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
+.prizes li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
 .stake, .quick { display: flex; gap: .5rem; }
 .stake { flex-wrap: wrap; }
 .quick { margin-bottom: .5rem; }

@@ -6,8 +6,10 @@ import java.time.Duration;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 
+import it.betfaces.bet.BetStore;
 import it.betfaces.bet.BettingService;
 import it.betfaces.bet.InMemoryBetStore;
+import it.betfaces.bet.Rewards;
 import it.betfaces.feed.OddsFeed;
 import it.betfaces.feed.SimulatedFeed;
 
@@ -19,8 +21,9 @@ public class Wiring {
     private final OddsFeed feed = new SimulatedFeed(
             Long.parseLong(env("BETFACES_SEED", "2026")),
             Integer.parseInt(env("BETFACES_MATCHES", "12")), 8, 8); // football, tennis, basketball
-    private final BettingService betting = new BettingService(feed,
-            new InMemoryBetStore(clock, Duration.ofHours(2), 10_000), clock);
+    private final BetStore store = new InMemoryBetStore(clock, Duration.ofHours(2), 10_000);
+    private final BettingService betting = new BettingService(feed, store, clock);
+    private final Rewards rewards = new Rewards(betting, store, clock);
 
     @Produces
     public OddsFeed feed() {
@@ -31,6 +34,11 @@ public class Wiring {
     @Produces
     public BettingService betting() {
         return betting;
+    }
+
+    @Produces
+    public Rewards rewards() {
+        return rewards;
     }
 
     private static String env(String name, String fallback) {

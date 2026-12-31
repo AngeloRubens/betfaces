@@ -5,9 +5,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -24,6 +26,7 @@ public final class InMemoryBetStore implements BetStore {
     private static final class Account {
         long balance = INITIAL_BALANCE;
         final Map<String, Bet> bets = new LinkedHashMap<>();
+        final Set<String> claims = new HashSet<>();
         Instant touched;
     }
 
@@ -60,13 +63,7 @@ public final class InMemoryBetStore implements BetStore {
     }
 
     private Placement placeNew(String user, Bet bet) {
-        if (!accounts.containsKey(user) && accounts.size() >= maxAccounts) {
-            evictIdle();
-            if (accounts.size() >= maxAccounts) {
-                return Placement.STORE_FULL;
-            }
-        }
-        return placeUnchecked(user, bet);
+        return room(user) ? placeUnchecked(user, bet) : Placement.STORE_FULL;
     }
 
     private Placement placeUnchecked(String user, Bet bet) {
@@ -108,6 +105,54 @@ public final class InMemoryBetStore implements BetStore {
                 iterator.remove();
             }
         }
+    }
+
+    @Override
+    public Grant grant(String user, String claim, long amount) {
+        if (accounts.containsKey(user)) {
+            return grantUnchecked(user, claim, amount);
+        }
+        synchronized (this) {
+            return room(user) ? grantUnchecked(user, claim, amount) : Grant.STORE_FULL;
+        }
+    }
+
+    private Grant grantUnchecked(String user, String claim, long amount) {
+        AtomicReference<Grant> result = new AtomicReference<>(Grant.ALREADY);
+        accounts.compute(user, (key, existing) -> {
+            Account account = existing == null ? new Account() : existing;
+            account.touched = clock.instant();
+            if (!account.claims.contains(claim)) {
+                int group = claim.indexOf(':');
+                if (group > 0) {
+                    account.claims.removeIf(old -> old.startsWith(claim.substring(0, group + 1)));
+                }
+                account.claims.add(claim);
+                account.balance += amount;
+                result.set(Grant.GRANTED);
+            }
+            return account;
+        });
+        return result.get();
+    }
+
+    @Override
+    public Set<String> claims(String user) {
+        Set<String> result = new HashSet<>();
+        accounts.computeIfPresent(user, (key, account) -> {
+            account.touched = clock.instant();
+            result.addAll(account.claims);
+            return account;
+        });
+        return result;
+    }
+
+    /** Whether the user has an account or may open one. Called holding the lock of the store. */
+    private boolean room(String user) {
+        if (!accounts.containsKey(user) && accounts.size() >= maxAccounts) {
+            evictIdle();
+        }
+        return accounts.containsKey(user) || accounts.size() < maxAccounts;
     }
 
     @Override

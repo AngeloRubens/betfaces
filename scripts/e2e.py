@@ -223,6 +223,29 @@ def api_checks():
     assert 'data-key="%s"' % key in wallet(B, player, page)[0], "the page does not see the API's bet"
 
 
+def promotions_checks():
+    """Rewards through the API: once each, by POST of the same origin only, never cached."""
+    status, headers, _ = api(A, "promotions")
+    assert status == 401, status
+    personal(headers)
+    player = api(A, "wallet", method="POST")[1].get_all("Set-Cookie")[0].split(";")[0]
+    welcome = {"kind": "WELCOME"}
+    assert api(A, "promotions/claim", player, welcome, origin="http://evil.example")[0] == 403
+    status, headers, answer = api(A, "promotions/claim", player, welcome)
+    assert status == 200 and answer["wallet"]["balance"] == 1200 and answer["message"] == t("outcome.GRANTED", 200), answer
+    personal(headers)
+    status, _, answer = api(A, "promotions/claim", player, welcome)
+    assert status == 409 and answer["outcome"] == "ALREADY_CLAIMED" and answer["wallet"]["balance"] == 1200, answer
+    status, _, answer = api(A, "promotions/claim", player, {"kind": "COUPON", "code": "nope"})
+    assert status == 400 and answer["outcome"] == "UNKNOWN_COUPON", answer
+    status, _, answer = api(A, "promotions/claim", player, {"kind": "PRIZE", "code": "FIRST_WIN"})
+    assert status == 409 and answer["outcome"] == "NOT_ELIGIBLE", answer
+    assert api(A, "promotions/claim", player, {"kind": "MONEY"})[0] == 400
+    status, headers, offers = api(A, "promotions", player)
+    assert status == 200 and [o["kind"] for o in offers if o["claimed"]] == ["WELCOME"], offers
+    personal(headers)
+
+
 def main():
     page, anonymous = fetch(A)
     assert not anonymous, "the shared page sets a cookie: %s" % anonymous
@@ -348,6 +371,7 @@ def main():
             assert "max-age=31536000" in (response.headers["Cache-Control"] or ""), "not cached: " + resource
     api_checks()
     across_sports()
+    promotions_checks()
     print("end-to-end checks passed")
 
 

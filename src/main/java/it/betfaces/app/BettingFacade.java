@@ -18,4 +18,9 @@ public interface BettingFacade {
     Wallet wallet(String player);
 
     PlaceResult place(String player, PlaceBet request);
+
+    /** The rewards on offer, marked with those this player has had. */
+    List<Promotion> promotions(String player);
+
+    ClaimResult claim(String player, Claim request);
 }

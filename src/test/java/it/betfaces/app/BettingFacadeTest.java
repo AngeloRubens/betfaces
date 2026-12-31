@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import it.betfaces.bet.Bet;
 import it.betfaces.bet.BettingService;
 import it.betfaces.bet.InMemoryBetStore;
+import it.betfaces.bet.Rewards;
 import it.betfaces.bet.Pick;
 import it.betfaces.feed.Match;
 import it.betfaces.feed.Selection;
@@ -33,8 +34,9 @@ class BettingFacadeTest {
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC);
     private final SimulatedFeed feed = new SimulatedFeed(2026, 20);
-    private final BettingFacade facade = new BettingFacadeImpl(feed,
-            new BettingService(feed, new InMemoryBetStore(clock, Duration.ofHours(1), 10), clock));
+    private final InMemoryBetStore store = new InMemoryBetStore(clock, Duration.ofHours(1), 10);
+    private final BettingService betting = new BettingService(feed, store, clock);
+    private final BettingFacade facade = new BettingFacadeImpl(feed, betting, new Rewards(betting, store, clock));
 
     private Pick open() {
         Match match = feed.matches(clock.instant()).stream().filter(m -> m.odds().containsKey(Selection.HOME))

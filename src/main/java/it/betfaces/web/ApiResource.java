@@ -17,6 +17,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import it.betfaces.app.BettingFacade;
+import it.betfaces.app.Claim;
+import it.betfaces.app.ClaimResult;
 import it.betfaces.app.PlaceBet;
 import it.betfaces.app.PlaceResult;
 import it.betfaces.app.Texts;
@@ -72,8 +74,40 @@ public class ApiResource {
             case NO_PICK, BAD_STAKE, INVALID -> 400;
             case STORE_FULL -> 503;
             case ODDS_CHANGED, MARKET_CLOSED, INSUFFICIENT_FUNDS, TOO_MANY_OPEN -> 409;
+            case GRANTED, ALREADY_CLAIMED, UNKNOWN_COUPON, NOT_ELIGIBLE ->
+                    throw new IllegalStateException("not the outcome of a bet: " + result.outcome());
         };
         return personal(status, ApiJson.placed(result, betting.wallet(player)));
+    }
+
+    @GET
+    @Path("promotions")
+    public Response promotions(@Context HttpServletRequest request) {
+        String player = player(request);
+        return player == null
+                ? personal(401, ApiJson.error(Texts.get("api.noIdentity")))
+                : personal(200, ApiJson.promotions(betting.promotions(player)));
+    }
+
+    @POST
+    @Path("promotions/claim")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response claim(@Context HttpServletRequest request, InputStream body) throws IOException {
+        byte[] bytes = body.readNBytes(MAX_BODY + 1);
+        Claim claim = bytes.length > MAX_BODY ? null
+                : ApiJson.claim(new String(bytes, StandardCharsets.UTF_8)).orElse(null);
+        if (claim == null) {
+            return personal(400, ApiJson.error(Texts.get("api.badRequest")));
+        }
+        String player = player(request);
+        ClaimResult result = betting.claim(player, claim);
+        int status = switch (result.outcome()) {
+            case GRANTED -> 200;
+            case UNKNOWN_COUPON, INVALID -> 400;
+            case STORE_FULL -> 503;
+            default -> 409;
+        };
+        return personal(status, ApiJson.claimed(result, betting.wallet(player)));
     }
 
     private Response mine(HttpServletRequest request) {

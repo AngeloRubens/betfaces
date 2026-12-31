@@ -74,6 +74,7 @@ jobs:
             desktop.png
             phone.png
             phone-slip.png
+            promotions.png
             slip.png
             accumulator.png
             target/betfaces.war

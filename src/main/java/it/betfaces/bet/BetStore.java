@@ -1,6 +1,7 @@
 package it.betfaces.bet;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Wallets and bets. The operations are atomic on purpose: a distributed implementation (a Redis
@@ -27,6 +28,18 @@ public interface BetStore {
      * other half of {@link #transition}, since a price may have moved in the player's favour.
      */
     boolean accept(String user, String key, List<Leg> legs);
+
+    enum Grant { GRANTED, ALREADY, STORE_FULL }
+
+    /**
+     * Credits the wallet once for this claim, in one step: replays and concurrent requests find it
+     * claimed. A claim written {@code group:value} takes the place of the earlier ones of its group,
+     * so that a daily bonus cannot make the account grow without end.
+     */
+    Grant grant(String user, String claim, long amount);
+
+    /** What the user has claimed. */
+    Set<String> claims(String user);
 
     /** The user's bets, newest first. */
     List<Bet> bets(String user);

@@ -123,6 +123,25 @@ def layout():
     js("window.scrollTo({top: 0, behavior: 'instant'})")
 
 
+def promotions():
+    """A coupon typed and redeemed once; a second click on it changes nothing."""
+    before = balance()
+    code = driver.find_element(By.CSS_SELECTOR, "[id='promo:code']")
+    code.send_keys("faces25")
+    driver.find_element(By.CSS_SELECTOR, "[id='promo:redeem']").click()
+    WebDriverWait(driver, 10).until(lambda d: balance() == before + 25)
+    assert t("outcome.GRANTED", 25) in text("[id=messages]"), text("[id=messages]")
+    driver.find_element(By.CSS_SELECTOR, "[id='promo:redeem']").click()
+    WebDriverWait(driver, 10).until(lambda d: t("outcome.ALREADY_CLAIMED") in text("[id=messages]"))
+    assert balance() == before + 25, "a coupon was given twice"
+    welcome = driver.find_element(By.CSS_SELECTOR, "[id='promo:welcome']")
+    driver.execute_script("arguments[0].click(); arguments[0].click()", welcome)  # a double click
+    WebDriverWait(driver, 10).until(lambda d: balance() > before + 25)
+    time.sleep(2)
+    assert balance() == before + 225, "the welcome bonus was not given exactly once: %d" % (balance() - before)
+    driver.find_element(By.CSS_SELECTOR, "#promos").screenshot("promotions.png")
+
+
 def offline():
     """Prices that stop arriving must block the slip, and their return must free it."""
     clear()
@@ -443,6 +462,7 @@ try:
         raise
     rows_stacked()
     layout()
+    promotions()
     play(10)
     assert driver.find_element(By.ID, "slip:key").get_attribute("value") == "", "the slip was not cleared"
     play(50)  # a second bet with another stake must be a new bet
