@@ -185,6 +185,19 @@ def main():
             assert not body.startswith(b"\x1f\x8b"), "%s is compressed twice" % path
     assert set(encodings.values()) == {"gzip"}, "not everything is compressed: %s" % encodings
 
+    for path, data in ((PATH, b"account=account&jakarta.faces.ViewState=broken"), (PATH + "nope", None)):
+        request = urllib.request.Request(base(A) + path, data, {"Origin": base(A), "Accept-Encoding": "gzip",
+                                                                "If-Modified-Since": "Fri, 01 Jan 2038 00:00:00 GMT"})
+        try:
+            urllib.request.urlopen(request, timeout=30)
+            sys.exit("no error for " + path)
+        except urllib.error.HTTPError as error:
+            body = error.read()
+            body = (gzip.decompress(body) if error.headers["Content-Encoding"] == "gzip" else body).decode()
+            assert error.code == (500 if data else 404), error.code
+            assert "andato storto" in body and "Exception" not in body, "the error page shows: " + body[:500]
+            assert "text/html" in (error.headers["Content-Type"] or ""), "the error page has no type"
+
     try:
         fetch(B, cookie, slip(page), origin="http://evil.example")
         sys.exit("a cross-site POST was accepted")
