@@ -409,6 +409,10 @@ def settles_unseen():
     WebDriverWait(driver, 100).until(lambda d: js(STATUS, key) in ("WON", "LOST"))
     assert js("return window.calls") <= 2, "%d requests to settle one bet" % js("return window.calls")
     assert slot not in js("return window.wire.got"), "the match of the bet was received all the same"
+    time.sleep(1)
+    js("window.calls = 0")
+    time.sleep(10)
+    assert js("return window.calls") == 0, "still asking after the bet was settled"
     js("document.querySelector('.sports button[data-sport=all]').click()")
 
 

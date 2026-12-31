@@ -56,11 +56,13 @@ quote finché la sua partita non è arrivata, e la schedina resta bloccata allo 
 tiene l'elenco solo sulla connessione e chiude chi manda messaggi non validi, troppo lunghi, partite
 sconosciute o più di 6 cambi al secondo (20 di fila).
 
-Il saldo non viene chiesto a intervalli, e le partite delle giocate aperte non vengono seguite. Il
-portafoglio dice quando una giocata accettata può cambiare: la fine della prima partita ancora in corso
-(per il tennis, che non ha una durata fissa, il primo momento in cui può finire, calcolabile dal
-punteggio e senza rivelare come andrà). La pagina chiede allora, con un piccolo ritardo casuale; poco
-dopo una giocata; al ritorno sulla scheda. Con la scheda nascosta non parte nulla.
+Il saldo non viene chiesto a intervalli fissi, e le partite delle giocate aperte non vengono seguite.
+Il portafoglio disegna un `p:poll` solo se c'è una giocata aperta, con un intervallo calcolato dal
+server: poco dopo l'accettazione se è in attesa, altrimenti poco dopo la fine della prima partita ancora
+in corso (per il tennis, che non ha una durata fissa, il primo momento in cui può finire, calcolabile dal
+punteggio e senza rivelare come andrà), con un piccolo ritardo casuale. In più: una richiesta al ritorno
+sulla scheda, e ripetizioni ogni 5 secondi se la risposta di una giocata si è persa. Con la scheda
+nascosta non parte nulla. Il saldo in alto è un `p:outputPanel autoUpdate`.
 
 ## Runtime
 

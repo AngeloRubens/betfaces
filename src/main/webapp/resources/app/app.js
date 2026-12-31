@@ -151,8 +151,9 @@
     }
 
     function stake() {
-        // The widget writes thousands with a separator.
-        return parseInt(field("slip:stake_input").value.replace(/[^\d-]/g, ""), 10) || 0;
+        // The widget knows its number, whatever separators it shows; before it is built there is none.
+        var widget = PrimeFaces.widgets.stakeInput;
+        return widget ? parseInt(widget.getValue(), 10) || 0 : 0;
     }
 
     /** Exact product of the odds, as the server computes it. */
@@ -257,11 +258,6 @@
             }
         });
         field("slipCount").textContent = picks.length;
-        var balance = document.querySelector("#account .balance");
-        if (balance) {
-            write(field("chip"), balance.dataset.title);
-            field("chip").hidden = false;
-        }
     }
 
     function keepStake() {
@@ -628,106 +624,17 @@
         rows.observe(row);
     });
 
-    // The wallet is asked for only when something may have happened to a bet, and never while the tab is hidden.
-    var BACKOFF = [4500, 2000, 4000, 8000, 16000, 30000]; // the first is just past the acceptance delay
-    var asking = false;
-    var again = false;
-    var timer = null;
-    var attempt = 0;
-    var pending = "";
-    var unanswered = false;
-
-    function openBets() {
-        return Array.from(document.querySelectorAll("#account .bets li[data-status]")).filter(function (bet) {
-            return bet.dataset.status === "PENDING" || bet.dataset.status === "ACCEPTED";
-        });
-    }
-
-    function refresh() {
-        if (document.hidden) {
-            return;
-        }
-        if (asking) {
-            again = true;
-            return;
-        }
-        asking = true;
-        betfacesWallet();
-    }
-
-    /**
-     * Sets the one timer there may be. A pending bet is asked about soon; an accepted one only when one
-     * of its matches can first have ended, which the wallet says; none at all once no bet is open.
-     */
-    function schedule() {
-        clearTimeout(timer);
-        if (document.hidden) {
-            return;
-        }
-        var bets = openBets();
-        var waiting = bets.filter(function (bet) {
-            return bet.dataset.status === "PENDING";
-        }).map(function (bet) {
-            return bet.dataset.key;
-        }).join();
-        if (waiting !== pending) {
-            pending = waiting;
-            attempt = 0;
-        }
-        var soon = waiting || unanswered || document.querySelector("#account .loading");
-        var due = Math.min.apply(null, bets.map(function (bet) {
-            return bet.dataset.due ? Number(bet.dataset.due) : Infinity;
-        }));
-        if (!soon && due === Infinity) {
-            return;
-        }
-        var wait = BACKOFF[Math.min(attempt, BACKOFF.length - 1)];
-        if (!soon && due >= 1000) {
-            attempt = 0;
-            // A little later and not all together: everybody who bet on a match waits for the same moment.
-            wait = due + 500 + Math.random() * 2000;
-        }
-        timer = setTimeout(function () {
-            attempt++;
-            refresh();
-        }, wait);
-    }
-
-    window.betfacesAsked = function () {
-        asking = false;
-        if (again) {
-            again = false;
-            refresh();
-        } else {
-            schedule();
-        }
-    };
-
-    window.betfacesLost = function () {
-        unanswered = true;
-        attempt = 0;
-        schedule();
-    };
-
-    // Every answer that carries the wallet, whoever asked, replaces it.
-    new MutationObserver(function () {
-        unanswered = false;
-        settleSent();
-        render();
-        schedule();
-    }).observe(field("account"), {childList: true, subtree: true});
-
+    // A hidden tab shows nothing: it has no connection, and its polls do not start (see the page).
     document.addEventListener("visibilitychange", function () {
         clearTimeout(retry);
         if (document.hidden) {
-            clearTimeout(timer);
-            var idle = socket; // a hidden tab shows nothing: nothing needs to be sent to it
+            var idle = socket;
             if (idle) {
                 drop();
                 idle.close();
             }
         } else {
-            refresh();
+            betfacesWallet(); // once, for whatever happened meanwhile
             delay = 1000;
             connect();
         }
@@ -750,6 +657,11 @@
         loaded = true; // before this, settling would miss the slip still to be restored
         var kept = slip && slip.stake;
         render();
+        // Every answer that carries the wallet, whoever asked, may settle a bet of the slip's.
+        $(document).on("pfAjaxComplete", function () {
+            settleSent();
+            render();
+        });
         $(function () { // PrimeFaces builds its widgets in ready callbacks, which may run after load
             if (kept) {
                 PF("stakeInput").setValue(kept);

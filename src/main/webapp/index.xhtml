@@ -32,7 +32,10 @@
                 <a href="#myBets">#{msg['nav.bets']}</a>
                 <a href="#promos">#{msg['nav.promotions']}</a>
             </nav>
-            <span id="chip" class="chip" hidden="hidden"></span>
+            <!-- Follows every ajax answer by itself. -->
+            <p:outputPanel id="chip" autoUpdate="true">
+                <h:outputText value="#{wallet.title}" styleClass="chip" rendered="#{not wallet.shell}"/>
+            </p:outputPanel>
         </header>
         <p class="demo">#{msg['demo.notice']}</p>
         <main class="layout">
@@ -126,7 +129,7 @@
                             <p:commandButton id="place" value="#{msg['slip.play']}" action="#{betSlip.place}" async="true"
                                              process="@form" update="messages stakeMessage :account:wallet"
                                              onclick="if (!betfacesReady()) { return false; }"
-                                             onerror="betfacesLost();"
+                                             onerror="PF('retryPoll').start();"
                                              oncomplete="if (args &amp;&amp; args.placed) { betfacesClear(args.placed); }"/>
                         </div>
                         <p:message id="stakeMessage" for="stake" display="text"/>
@@ -142,12 +145,18 @@
                 <div id="myBets">
                 <h:form id="account">
                     <p:outputPanel id="wallet">
-                        <ui:fragment rendered="#{wallet.shell}"><p class="loading">#{msg['wallet.loading']}</p></ui:fragment>
+                        <p:poll id="poll" widgetVar="walletPoll" interval="#{wallet.pollSeconds}" process="@this" update="wallet"
+                                global="false" onstart="return !document.hidden;" rendered="#{wallet.pollSeconds gt 0}"/>
+                        <ui:fragment rendered="#{wallet.shell}">
+                            <p class="loading">#{msg['wallet.loading']}</p>
+                            <!-- Only if the first answer does not come. -->
+                            <p:poll id="first" interval="10" process="@this" update="wallet" global="false"
+                                    onstart="return !document.hidden;"/>
+                        </ui:fragment>
                         <p:card id="walletCard" header="#{wallet.title}" rendered="#{not wallet.shell}">
-                            <span class="balance" data-title="#{wallet.title}" hidden="hidden"></span>
                             <ul class="bets">
                                 <ui:repeat id="bets" value="#{wallet.bets}" var="b">
-                                    <li data-key="#{b.key}" data-status="#{b.status}" data-due="#{wallet.due(b)}">
+                                    <li data-key="#{b.key}" data-status="#{b.status}">
                                         <ui:repeat id="legs" value="#{b.legs}" var="l">
                                             <span class="leg">#{wallet.leg(l)}</span>
                                         </ui:repeat>
@@ -159,10 +168,11 @@
                             </ul>
                         </p:card>
                     </p:outputPanel>
-                    <!-- No poll: the script asks again only while something is still to happen to a bet. -->
-                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"
-                                     onerror="window.betfacesLost &amp;&amp; betfacesLost();"
-                                     oncomplete="window.betfacesAsked &amp;&amp; betfacesAsked();"/>
+                    <!-- Asks only while a bet is open, when the server says something may have changed. -->
+                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
+                    <!-- For a bet whose answer was lost: started by the slip's error callback. -->
+                    <p:poll id="retry" widgetVar="retryPoll" interval="5" autoStart="false" process="@this" update="wallet"
+                            global="false" onstart="return !document.hidden;" onsuccess="PF('retryPoll').stop();"/>
                 </h:form>
                 </div>
                 <div id="promos">

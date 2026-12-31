@@ -3,6 +3,7 @@ package it.betfaces.web;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.RequestScoped;
@@ -28,13 +29,41 @@ public class WalletView {
 
     private boolean shell;
     private Wallet wallet;
+    private int pollSeconds;
 
     @PostConstruct
     void init() {
         shell = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
         if (!shell) {
             wallet = betting.wallet((String) request.getAttribute(IdentityFilter.USER));
+            pollSeconds = secondsToNext(Instant.now());
         }
+    }
+
+    /**
+     * In how many seconds the page should ask again, or 0 for not at all: just after a pending bet can be
+     * accepted, or a little after one of an accepted bet's matches can first have ended. A time still to
+     * come is always found while a bet is open, so there is nothing to count or to back off.
+     */
+    public int getPollSeconds() {
+        return pollSeconds;
+    }
+
+    private int secondsToNext(Instant now) {
+        int next = 0;
+        for (Bet bet : wallet.bets()) {
+            Instant at = bet.status() == Bet.Status.PENDING ? bet.acceptAt() : wallet.nextChange().get(bet.key());
+            if (at == null) {
+                continue;
+            }
+            long seconds = Math.max(0, Duration.between(now, at).toSeconds()) + 1;
+            if (bet.status() != Bet.Status.PENDING) {
+                // Not all together: everybody who bet on a match waits for the same moment.
+                seconds += ThreadLocalRandom.current().nextInt(3);
+            }
+            next = next == 0 ? (int) seconds : (int) Math.min(next, seconds);
+        }
+        return next;
     }
 
     public boolean isShell() {
@@ -47,12 +76,6 @@ public class WalletView {
 
     public String getTitle() {
         return wallet == null ? "" : Texts.get("wallet.title", wallet.balance());
-    }
-
-    /** For the script: in how many milliseconds an accepted bet can next change; empty otherwise. */
-    public String due(Bet bet) {
-        Instant at = wallet.nextChange().get(bet.key());
-        return at == null ? "" : String.valueOf(Math.max(0, Duration.between(Instant.now(), at).toMillis()));
     }
 
     public String leg(Leg leg) {

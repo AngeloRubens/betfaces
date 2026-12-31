@@ -40,7 +40,8 @@ class EarliestEndTest {
         assertEquals(1, Tennis.gamesLeft(tennis(1, 0, "5-2")));
         assertEquals(2, Tennis.gamesLeft(tennis(1, 1, "5-5")));
         assertEquals(1, Tennis.gamesLeft(tennis(1, 1, "6-6")));
-        assertEquals(7, Tennis.gamesLeft(tennis(0, 1, "5-5")));
+        assertEquals(8, Tennis.gamesLeft(tennis(0, 0, "5-5")));
+        assertEquals(2, Tennis.gamesLeft(tennis(0, 1, "5-5")), "the player a set up may close it first");
     }
 
     private static Match tennis(int home, int away, String games) {
