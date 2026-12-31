@@ -359,7 +359,7 @@ def hanging_crests():
         other = webdriver.Chrome(options=slow)
         try:
             other.get("http://localhost:8080/")
-            legs = "const legs = document.getElementById('legs'); return legs && !window.old ? legs.value : ''"
+            legs = "const legs = document.getElementById('slip:legs'); return legs && !window.old ? legs.value : ''"
             WebDriverWait(other, 15).until(lambda d: d.execute_script(
                 "const b = document.getElementById('board'); return b && b.dataset.live === 'true'"))
             other.execute_script("document.querySelector('#board tbody button.price:not([disabled])').click()")
