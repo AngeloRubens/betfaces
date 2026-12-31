@@ -195,7 +195,7 @@ class FilterAndSocketTest {
         Field f = OddsBroadcaster.class.getDeclaredField("feed");
         f.setAccessible(true);
         f.set(b, new SimulatedFeed(1, 2));
-        b.add(session);
+        b.add(session, it.betfaces.feed.Sport.FOOTBALL);
         Method tick = OddsBroadcaster.class.getDeclaredMethod("tick");
         tick.setAccessible(true);
         tick.invoke(b);

@@ -88,31 +88,54 @@ def slip(page, offer=None):
     return fields
 
 
-def websocket_board(node):
-    """Opens the odds socket with no cookie and returns the first board pushed."""
+def websocket_messages(node, sport, count):
+    """Opens the channel of a sport with no cookie and returns the first messages pushed."""
     with socket.create_connection(node, timeout=15) as sock:
         key = base64.b64encode(os.urandom(16)).decode()
-        sock.sendall(("GET %sws/odds HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                      "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (PATH, *node, key)).encode())
+        sock.sendall(("GET %sws/odds/%s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                      "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (PATH, sport, *node, key)).encode())
         stream = sock.makefile("rb")
         status = stream.readline()
         assert b"101" in status, status
         while stream.readline() not in (b"\r\n", b""):
             pass
-        first = stream.read(2)
-        length = first[1] & 0x7F
-        if length == 126:
-            length = int.from_bytes(stream.read(2), "big")
-        elif length == 127:
-            length = int.from_bytes(stream.read(8), "big")
-        return json.loads(stream.read(length))
+        messages = []
+        while len(messages) < count:
+            first = stream.read(2)
+            if first[0] & 0x0F != 1:
+                break  # closed
+            length = first[1] & 0x7F
+            if length == 126:
+                length = int.from_bytes(stream.read(2), "big")
+            elif length == 127:
+                length = int.from_bytes(stream.read(8), "big")
+            messages.append(json.loads(stream.read(length)))
+        return messages
+
+
+def channel_checks():
+    """One channel per sport: everything first, then only changes, and everything again within ten ticks."""
+    for sport, size in SPORTS.items():
+        for _ in range(3):  # a match may end between the two
+            boards = [websocket_messages(node, sport, 1)[0] for node in (A, B)]
+            assert all(b["full"] and len(b["matches"]) == size for b in boards), (sport, boards)
+            ids = [[m["id"] for m in b["matches"]] for b in boards]
+            if ids[0] == ids[1]:
+                break
+        assert ids[0] == ids[1], "the nodes disagree: %s" % ids
+        assert {m["sport"] for m in boards[0]["matches"]} == {sport}
+    messages = websocket_messages(A, "football", 12)
+    assert messages[0]["full"] and not messages[1]["full"], [m["full"] for m in messages]
+    assert any(m["full"] for m in messages[1:]), "no periodic snapshot"
+    assert any(0 < len(m["matches"]) < SPORTS["football"] for m in messages if not m["full"]), "no partial message"
+    assert websocket_messages(A, "curling", 1) == [], "a channel that does not exist answers"
 
 
 def wallet(node, cookie, page):
     """The wallet, asked for as the page does it: the POST that carries, or issues, the identity."""
     fields = {"jakarta.faces.ViewState": "stateless", "jakarta.faces.partial.ajax": "true",
-              "jakarta.faces.source": "account:poll", "jakarta.faces.partial.execute": "account:poll",
-              "jakarta.faces.partial.render": "account:wallet", "account:poll": "account:poll",
+              "jakarta.faces.source": "account:betfacesWallet", "jakarta.faces.partial.execute": "account:betfacesWallet",
+              "jakarta.faces.partial.render": "account:wallet", "account:betfacesWallet": "account:betfacesWallet",
               "account_SUBMIT": "1", "account": "account"}
     return fetch(node, cookie, fields)
 
@@ -357,13 +380,7 @@ def main():
         with urllib.request.urlopen(source, timeout=30) as response:
             assert response.headers["Content-Type"].startswith("image/svg+xml"), response.headers["Content-Type"]
             assert response.read() == (local / source.rsplit("/", 1)[1]).read_bytes(), "stale crest: " + source
-    for _ in range(3):  # a match may end between the two
-        boards = [websocket_board(node) for node in (A, B)]
-        if [m["id"] for m in boards[0]] == [m["id"] for m in boards[1]]:
-            break
-    for board in boards:
-        assert sports(board) == SPORTS, sports(board)
-    assert [m["home"] for m in boards[0]] == [m["home"] for m in boards[1]], "the nodes disagree"
+    channel_checks()
 
     for resource in re.findall(r'(?:src|href)="(/jakarta\.faces\.resource/[^"]+)"', page):
         assert re.search(r"[?&;]v=", resource), "cached for a year without a version: " + resource

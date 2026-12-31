@@ -38,7 +38,20 @@ tutte vincono, fino a 100.000 gettoni. Se una quota si muove, un mercato si sosp
 finisce o le quote smettono di arrivare per 5 secondi, "Gioca" si blocca e la schedina lo dice. Le
 quote migliori vengono accettate in automatico, se non si toglie la spunta. C'è la vincita potenziale
 e ci sono le puntate rapide. Chi non riceve gli aggiornamenti (WebSocket bloccato dalla rete, o
-nodo con già 5.000 collegati) vede le quote ma non può giocare.
+nodo con già 15.000 connessioni) vede le quote ma non può giocare.
+
+## Traffico
+
+Il WebSocket ha un canale per sport (`/ws/odds/football`, `tennis`, `basketball`): la pagina apre quelli
+che mostra, più quelli delle partite in schedina e delle giocate aperte. Ogni secondo arriva solo ciò che
+è cambiato (un messaggio vuoto se nulla è cambiato); il canale intero alla connessione, ogni 10 secondi e
+a chi ha saltato un invio. La schedina resta bloccata finché ogni canale che le serve non ha mandato il
+suo tabellone.
+
+Il saldo non viene chiesto a intervalli. Una richiesta parte quando serve: poco dopo una giocata (poi con
+attese crescenti, se è ancora in attesa), quando il tabellone mostra finita o sostituita una partita con
+una giocata aperta, dopo una riconnessione, al ritorno sulla scheda e, solo con giocate aperte, una al
+minuto per sicurezza. Con la scheda nascosta non parte nulla.
 
 ## Runtime
 

@@ -37,7 +37,10 @@
     var MAX_PAYOUT = 100000;
     // The server pushes every second: past this, the prices on the page cannot be trusted.
     var STALE_AFTER = 5000;
-    var lastPush = 0;
+    // One connection for each sport followed, by sport.
+    var channels = {};
+    // The sport picked in the sidebar.
+    var shown = "all";
     var SENT = "betfaces.sent";
     // What each key was sent with: kept like the slip, for the answer that never arrives.
     var sent = stored(function () {
@@ -80,8 +83,16 @@
         return row ? row.querySelector('button.price[data-selection="' + CSS.escape(pick.selection) + '"]') : null;
     }
 
-    function connected() {
-        return Date.now() - lastPush < STALE_AFTER;
+    /** The sport of a match: its id starts with its slot, and a slot never changes sport. */
+    function sportOf(matchId) {
+        var row = board.querySelector('tr[data-slot="' + CSS.escape(String(matchId).split("-")[0]) + '"]');
+        return row ? row.dataset.sport : null;
+    }
+
+    /** Whether the prices of a sport can be trusted: its whole board has arrived, and it still speaks. */
+    function live(sport) {
+        var channel = channels[sport];
+        return Boolean(channel) && channel.ready && Date.now() - channel.lastPush < STALE_AFTER;
     }
 
     /** What is wrong with one pick, or null. A better price may be taken on the way. */
@@ -110,7 +121,10 @@
         if (!slip) {
             return result;
         }
-        if (!connected()) {
+        if (slip.picks.some(function (pick) {
+            var sport = sportOf(pick.matchId);
+            return sport && !live(sport);
+        })) {
             result.blocked = true;
             result.notes.push(text("slip-stale"));
             return result;
@@ -191,6 +205,9 @@
     }
 
     function render() {
+        if (loaded) {
+            follow();
+        }
         board.querySelectorAll("button.picked").forEach(function (button) {
             button.classList.remove("picked");
         });
@@ -225,7 +242,11 @@
         var play = field("slip:place");
         play.classList.toggle("blocked", state.blocked);
         play.setAttribute("aria-disabled", String(state.blocked));
-        board.dataset.live = String(connected());
+        var followed = wanted();
+        board.dataset.live = String(followed.length > 0 && followed.every(live));
+        board.querySelectorAll(".league").forEach(function (league) {
+            league.classList.toggle("stale", !live(league.dataset.sport));
+        });
         field("slipCount").textContent = picks.length;
         var balance = document.querySelector("#account .balance");
         if (balance) {
@@ -257,6 +278,7 @@
     var SPORT = "betfaces.sport";
 
     function choice(sport) {
+        shown = sport;
         sports.querySelectorAll("button").forEach(function (button) {
             button.setAttribute("aria-pressed", String(button.dataset.sport === sport));
         });
@@ -269,6 +291,7 @@
         var button = event.target.closest("button[data-sport]");
         if (button) {
             choice(button.dataset.sport);
+            render(); // follows the channels of what is now on screen
             stored(function () {
                 sessionStorage.setItem(SPORT, button.dataset.sport);
             });
@@ -459,41 +482,212 @@
         });
     }
 
-    var delay = 1000;
     // A connection can die without a close event: after this long without a message, open another.
     var SILENT_AFTER = 10000;
-    var current = null;
-    var heard = 0;
 
-    function connect() {
+    /** The sports to follow: those on screen, and those of the slip and of the open bets. */
+    function wanted() {
+        var all = Array.from(sports.querySelectorAll("button[data-sport]"), function (button) {
+            return button.dataset.sport;
+        }).filter(function (sport) {
+            return sport !== "all";
+        });
+        var followed = shown === "all" ? all.slice() : [shown];
+        var matches = slip ? slip.picks.map(function (pick) {
+            return pick.matchId;
+        }) : [];
+        openBets().forEach(function (bet) {
+            matches = matches.concat(bet.dataset.matches.split(" "));
+        });
+        matches.map(sportOf).forEach(function (sport) {
+            if (sport && followed.indexOf(sport) < 0) {
+                followed.push(sport);
+            }
+        });
+        return followed;
+    }
+
+    /** Opens the channels that are wanted and closes the others. */
+    function follow() {
+        var followed = wanted();
+        Object.keys(channels).forEach(function (sport) {
+            if (followed.indexOf(sport) < 0) {
+                var socket = channels[sport].socket;
+                delete channels[sport];
+                if (socket) {
+                    socket.close();
+                }
+            }
+        });
+        followed.forEach(function (sport) {
+            if (!channels[sport]) {
+                channels[sport] = {delay: 1000, ready: false, lost: false, lastPush: 0, heard: 0, socket: null};
+                connect(sport);
+            }
+        });
+    }
+
+    function connect(sport) {
+        var channel = channels[sport];
         var scheme = location.protocol === "https:" ? "wss://" : "ws://";
-        var socket = new WebSocket(scheme + location.host + board.dataset.socket);
-        current = socket;
-        heard = Date.now();
+        var socket = new WebSocket(scheme + location.host + board.dataset.socket + "/" + sport);
+        channel.socket = socket;
+        channel.heard = Date.now();
         socket.onmessage = function (event) {
-            if (socket !== current) {
+            if (channels[sport] !== channel || channel.socket !== socket) {
                 return;
             }
-            delay = 1000;
-            lastPush = heard = Date.now();
-            JSON.parse(event.data).forEach(apply);
+            var message = JSON.parse(event.data);
+            channel.delay = 1000;
+            channel.lastPush = channel.heard = Date.now();
+            message.matches.forEach(apply);
+            var back = false;
+            if (message.full) {
+                channel.ready = true;
+                back = channel.lost;
+                channel.lost = false;
+            }
             render();
+            if (back && openBets().length) {
+                refresh(); // a match may have ended while nothing was heard
+            }
+            watch();
         };
         socket.onclose = function () {
-            if (socket === current) {
-                reconnect();
+            if (channels[sport] === channel && channel.socket === socket) {
+                reconnect(sport);
             }
         };
     }
 
-    function reconnect() {
-        current = null;
-        lastPush = 0;
+    function reconnect(sport) {
+        var channel = channels[sport];
+        channel.socket = null;
+        channel.ready = false;
+        channel.lost = true;
+        channel.lastPush = 0;
         render();
         // Any node will do, so just try again, more slowly each time.
-        setTimeout(connect, delay + Math.random() * 500);
-        delay = Math.min(delay * 2, 15000);
+        setTimeout(function () {
+            if (channels[sport] === channel && !channel.socket) {
+                connect(sport);
+            }
+        }, channel.delay + Math.random() * 500);
+        channel.delay = Math.min(channel.delay * 2, 15000);
     }
+
+    // The wallet is asked for only when something may have happened to a bet, and never while the tab is hidden.
+    var BACKOFF = [4500, 2000, 4000, 8000, 16000, 30000]; // the first is just past the acceptance delay
+    var SAFETY = 60000;
+    var asking = false;
+    var again = false;
+    var timer = null;
+    var attempt = 0;
+    var pending = "";
+    var unanswered = false;
+    var over = {}; // matches of accepted bets already seen ending
+
+    function openBets() {
+        return Array.from(document.querySelectorAll("#account .bets li[data-status]")).filter(function (bet) {
+            return bet.dataset.status === "PENDING" || bet.dataset.status === "ACCEPTED";
+        });
+    }
+
+    function refresh() {
+        if (document.hidden) {
+            return;
+        }
+        if (asking) {
+            again = true;
+            return;
+        }
+        asking = true;
+        betfacesWallet();
+    }
+
+    /** Sets the one timer there may be: none at all once no bet is open. */
+    function schedule() {
+        clearTimeout(timer);
+        if (document.hidden) {
+            return;
+        }
+        var bets = openBets();
+        var waiting = bets.filter(function (bet) {
+            return bet.dataset.status === "PENDING";
+        }).map(function (bet) {
+            return bet.dataset.key;
+        }).join();
+        if (waiting !== pending) {
+            pending = waiting;
+            attempt = 0;
+        }
+        var soon = waiting || unanswered || document.querySelector("#account .loading");
+        if (!soon && !bets.length) {
+            return;
+        }
+        timer = setTimeout(function () {
+            attempt++;
+            refresh();
+        }, soon ? BACKOFF[Math.min(attempt, BACKOFF.length - 1)] : SAFETY);
+    }
+
+    /** Asks for the wallet when the live board shows that a match bet on has ended, or has made way. */
+    function watch(quietly) {
+        if (document.hidden) {
+            return;
+        }
+        var ended = false;
+        openBets().forEach(function (bet) {
+            if (bet.dataset.status !== "ACCEPTED") {
+                return;
+            }
+            bet.dataset.matches.split(" ").forEach(function (id) {
+                var row = board.querySelector('tr[data-slot="' + CSS.escape(id.split("-")[0]) + '"]');
+                if (!over[id] && row && live(row.dataset.sport)
+                        && (row.dataset.id !== id || row.dataset.finished === "true")) {
+                    over[id] = true;
+                    ended = true;
+                }
+            });
+        });
+        if (ended && !quietly) {
+            refresh();
+        }
+    }
+
+    window.betfacesAsked = function () {
+        asking = false;
+        if (again) {
+            again = false;
+            refresh();
+        } else {
+            schedule();
+        }
+    };
+
+    window.betfacesLost = function () {
+        unanswered = true;
+        attempt = 0;
+        schedule();
+    };
+
+    // Every answer that carries the wallet, whoever asked, replaces it.
+    new MutationObserver(function () {
+        unanswered = false;
+        settleSent();
+        render();
+        schedule();
+        watch();
+    }).observe(field("account"), {childList: true, subtree: true});
+
+    document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+            clearTimeout(timer);
+        } else {
+            watch(true); // the one request below covers what ended meanwhile
+            refresh();
+        }
+    });
 
     // Ticked unless the player unticked it: without it almost every slip stops to ask.
     field("slip:higher").checked = stored(function () {
@@ -522,12 +716,14 @@
     // Notices a silent connection too: nothing else would call render() then.
     setInterval(function () {
         settleSent();
-        if (current && Date.now() - heard > SILENT_AFTER) {
-            var dead = current;
-            reconnect();
-            dead.close();
-        }
+        Object.keys(channels).forEach(function (sport) {
+            var channel = channels[sport];
+            if (channel.socket && Date.now() - channel.heard > SILENT_AFTER) {
+                var dead = channel.socket;
+                reconnect(sport);
+                dead.close();
+            }
+        });
         render();
     }, 1000);
-    connect();
 }());

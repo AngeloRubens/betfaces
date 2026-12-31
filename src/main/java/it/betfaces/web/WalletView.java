@@ -1,6 +1,7 @@
 package it.betfaces.web;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.RequestScoped;
@@ -45,6 +46,11 @@ public class WalletView {
 
     public String getTitle() {
         return wallet == null ? "" : Texts.get("wallet.title", wallet.balance());
+    }
+
+    /** The matches of a bet, for the script to watch on the live board. */
+    public String matches(Bet bet) {
+        return bet.legs().stream().map(Leg::matchId).collect(Collectors.joining(" "));
     }
 
     public String leg(Leg leg) {

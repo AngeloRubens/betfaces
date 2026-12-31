@@ -7,6 +7,7 @@ import sys
 import time
 
 from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -21,7 +22,7 @@ driver = webdriver.Chrome(options=options)
 
 
 def text(selector):
-    # In one step: the poll may replace the element between finding it and reading it.
+    # In one step: an update may replace the element between finding it and reading it.
     return driver.execute_script("return document.querySelector(arguments[0]).innerText", selector)
 
 
@@ -155,9 +156,130 @@ def offline():
     js("window.mute = false")
     WebDriverWait(driver, 5).until(lambda d: live())
     assert t("slip.stale") not in js("return document.getElementById('noticeText').textContent")
-    js("window.lastSocket.onclose()")
+    js("window.channel.football.onclose()")
     assert js("return betfacesReady()") is False, "a closed connection still looks live"
     WebDriverWait(driver, 20).until(lambda d: live())
+
+
+PRICE = "document.querySelector('#board tbody tr[data-sport=\\'%s\\'] button.price:not([disabled])').click()"
+
+
+def one_silent_channel():
+    """A slip is blocked by the silence of any sport it needs, and only of those."""
+    reload()
+    clear()
+    js(PRICE % "football")
+    blocked = "return document.getElementById('slip:place').classList.contains('blocked')"
+    js("window.muted.tennis = true")
+    time.sleep(6.5)
+    assert not js(blocked), "a sport the slip does not use blocks it"
+    js(PRICE % "tennis")
+    assert js(blocked) and t("slip.stale") in text("#notice"), "a silent channel looks live"
+    js("window.muted.tennis = false")
+    WebDriverWait(driver, 15).until(lambda d: live())
+    assert not js(blocked) or t("slip.stale") not in text("#notice"), "still stale"
+    # A sport not on screen is still followed while the slip holds one of its matches.
+    js("document.querySelector('.sports button[data-sport=basketball]').click()")
+    time.sleep(1)
+    assert js("return ['football', 'tennis', 'basketball'].map(s => !channel[s].closed)") == [True, True, True]
+    clear()
+    time.sleep(1)
+    assert js("return ['football', 'tennis', 'basketball'].map(s => !channel[s].closed)") == [False, False, True]
+    js("document.querySelector('.sports button[data-sport=all]').click()")
+    WebDriverWait(driver, 10).until(lambda d: live())
+
+
+COUNT = """window.calls = 0;
+    if (!window.counting) {
+        window.counting = true;
+        const send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function () { window.calls++; return send.apply(this, arguments); };
+    }"""
+STATUS = "return [...document.querySelectorAll('.bets li')].filter(b => b.dataset.key === arguments[0])[0].dataset.status"
+
+
+def bet_on(condition):
+    """Places a football bet on a row that satisfies the condition, waits until accepted, returns its key."""
+    for _ in range(60):
+        reload()
+        clear()
+        found = js("""const rows = [...document.querySelectorAll('#board tbody tr[data-sport=football]')];
+            const open = rows.filter(r => { const m = +r.querySelector('.minute').textContent; return %s; })
+                .flatMap(r => [...r.querySelectorAll('button.price:not([disabled])')])
+                .sort((a, b) => a.dataset.odds - b.dataset.odds);
+            if (open.length) { open[0].click(); return true; }
+            return false;""" % condition)
+        if not found:
+            time.sleep(3)
+            continue
+        key = value("slip:key")
+        js("document.getElementById('slip:place').click()")
+        try:
+            WebDriverWait(driver, 12).until(lambda d: js(
+                "return [...document.querySelectorAll('.bets li')].some(b => b.dataset.key === arguments[0]"
+                " && b.dataset.status === 'ACCEPTED')", key))
+            return key
+        except TimeoutException:
+            pass  # refused: the price or the market moved
+    raise AssertionError("no bet was accepted: %r" % text("[id=messages]"))
+
+
+def missed_finish():
+    """A match that ends unheard and makes way for the next is noticed all the same, once."""
+    driver.delete_all_cookies()  # a new player, with room for more open bets
+    key = bet_on("m < 40")
+    time.sleep(1)
+    slot = js("return [...document.querySelectorAll('.bets li')].filter(b => b.dataset.key === arguments[0])[0]"
+              ".dataset.matches.split('-')[0]", key)
+    js(COUNT)
+    replaced = """channel.football.onmessage({data: JSON.stringify({full: false, matches: [{slot: +arguments[0],
+        id: arguments[0] + '-999999', home: 'Real Marinella', away: 'Dinamo Valchiara', minute: 1, score: '0 - 0',
+        finished: false, suspended: false, odds: {}}]})})"""
+    js(replaced, slot)
+    WebDriverWait(driver, 5).until(lambda d: js("return window.calls") == 1)
+    time.sleep(1)
+    js(replaced, slot)
+    time.sleep(2)
+    assert js("return window.calls") == 1, "asked %d times for one match" % js("return window.calls")
+
+
+def quiet():
+    """No request is made while there is nothing to wait for, nor while the tab is hidden."""
+    driver.delete_all_cookies()
+    reload()
+    clear()
+    js(COUNT)
+    time.sleep(12)
+    assert js("return window.calls") == 0, "an idle page made %d requests" % js("return window.calls")
+    key = None
+    for _ in range(10):
+        reload()
+        clear()
+        js(PRICE % "football")
+        key = value("slip:key")
+        js("document.getElementById('slip:place').click()")
+        time.sleep(1.5)
+        if js("return [...document.querySelectorAll('.bets li')].some(b => b.dataset.key === arguments[0])", key):
+            break
+    assert js(STATUS, key) == "PENDING", js(STATUS, key)
+    js("""Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+          document.dispatchEvent(new Event('visibilitychange'));""")
+    js(COUNT)
+    time.sleep(9)
+    assert js("return window.calls") == 0, "a hidden tab made %d requests" % js("return window.calls")
+    js("""delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));""")
+    WebDriverWait(driver, 10).until(lambda d: js(STATUS, key) != "PENDING")
+    assert js("return window.calls") <= 2, "%d requests to catch up" % js("return window.calls")
+
+
+def settles_off_screen():
+    """A bet settles without a poll, on a sport the page is not showing."""
+    key = bet_on("m > 70 && m < 86")
+    js("document.querySelector('.sports button[data-sport=tennis]').click()")
+    js(COUNT)
+    WebDriverWait(driver, 100).until(lambda d: js(STATUS, key) in ("WON", "LOST"))
+    assert js("return window.calls") <= 3, "%d requests to settle one bet" % js("return window.calls")
+    js("document.querySelector('.sports button[data-sport=all]').click()")
 
 
 def accumulator():
@@ -261,12 +383,18 @@ def slip_features():
     """What the slip does on its own, with the live push stopped so that the test sets the prices."""
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
                            {"source": """
-        window.WebSocket = function () {
-            const socket = {close() {}};
-            window.sockets = (window.sockets || 0) + 1;
-            window.lastSocket = socket;
+        window.sockets = 0;
+        window.channel = {};
+        window.muted = {};
+        window.WebSocket = function (url) {
+            const sport = url.split("/").pop();
+            const socket = {close() { this.closed = true; }};
+            window.sockets++;
+            window.channel[sport] = socket;
             setInterval(function () {
-                if (!window.mute && socket.onmessage) { socket.onmessage({data: '[]'}); }
+                if (!socket.closed && !window.mute && !window.muted[sport] && socket.onmessage) {
+                    socket.onmessage({data: '{"full":true,"matches":[]}'});
+                }
             }, 500);
             return socket;
         };"""})
@@ -356,12 +484,15 @@ def slip_features():
     js(button + ".click()")
     js(button + ".click()")
     assert value("slip:key") == "", "a second click did not take the price off"
-    js("""lastSocket.onmessage({data: JSON.stringify([{slot: 0, id: '0-x', home: 'Real Marinella', away: 'Dinamo Valchiara',
-          minute: 1, score: '0 - 0', finished: false, suspended: false, odds: {HOME: 200}}])})""")
+    js("""channel.football.onmessage({data: JSON.stringify({full: false, matches: [{slot: 0, id: '0-x',
+          home: 'Real Marinella', away: 'Dinamo Valchiara', minute: 1, score: '0 - 0', finished: false, suspended: false,
+          odds: {HOME: 200}}]})})""")
     crests = js("return [...document.querySelectorAll('tr[data-slot=\\'0\\'] img')].map(i => i.src)")
     assert "marinella" in crests[0] and "valchiara" in crests[1], "a new match kept the old crests: %s" % crests
     reload()
     offline()
+    one_silent_channel()
+    missed_finish()
     accumulator()
     lost_answer()
     bet_again()
@@ -399,8 +530,8 @@ def first_visit():
     loaded()
 
 
-def wallet_without_the_poll():
-    """The wallet must arrive with the page, not with the first tick of the poll."""
+def wallet_without_timers():
+    """The wallet must arrive with the page, not with some later timer."""
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
                            {"source": "window.setInterval = function () { return 0; };"})
     driver.get("http://localhost:8080/")
@@ -503,6 +634,9 @@ try:
     assert placed >= 3, "only %d bets were placed on the slow line" % placed
     driver.delete_network_conditions()
     slip_features()
+    driver.switch_to.new_window("tab")
+    quiet()
+    settles_off_screen()
 
     errors = [entry for entry in driver.get_log("browser") if entry["level"] == "SEVERE"]
     assert not errors, errors
@@ -510,7 +644,7 @@ try:
     driver.switch_to.new_window("tab")
     blocked_storage()
     driver.switch_to.new_window("tab")
-    wallet_without_the_poll()
+    wallet_without_timers()
     driver.switch_to.new_window("tab")
     first_visit()
     hanging_crests()

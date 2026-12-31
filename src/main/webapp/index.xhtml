@@ -126,7 +126,8 @@
                             <p:commandButton id="place" value="#{msg['slip.play']}" action="#{betSlip.place}" async="true"
                                              process="@form" update="messages stakeMessage :account:wallet"
                                              onclick="if (!betfacesReady()) { return false; }"
-                                             oncomplete="if (args.placed) { betfacesClear(args.placed); }"/>
+                                             onerror="betfacesLost();"
+                                             oncomplete="if (args &amp;&amp; args.placed) { betfacesClear(args.placed); }"/>
                         </div>
                         <p:message id="stakeMessage" for="stake" display="text"/>
                         <label class="higher">
@@ -146,7 +147,7 @@
                             <span class="balance" data-title="#{wallet.title}" hidden="hidden"></span>
                             <ul class="bets">
                                 <ui:repeat id="bets" value="#{wallet.bets}" var="b">
-                                    <li data-key="#{b.key}">
+                                    <li data-key="#{b.key}" data-status="#{b.status}" data-matches="#{wallet.matches(b)}">
                                         <ui:repeat id="legs" value="#{b.legs}" var="l">
                                             <span class="leg">#{wallet.leg(l)}</span>
                                         </ui:repeat>
@@ -158,8 +159,10 @@
                             </ul>
                         </p:card>
                     </p:outputPanel>
-                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
-                    <p:poll id="poll" interval="2" process="@this" update="wallet" global="false"/>
+                    <!-- No poll: the script asks again only while something is still to happen to a bet. -->
+                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"
+                                     onerror="window.betfacesLost &amp;&amp; betfacesLost();"
+                                     oncomplete="window.betfacesAsked &amp;&amp; betfacesAsked();"/>
                 </h:form>
                 </div>
                 <div id="promos">

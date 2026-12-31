@@ -9,7 +9,7 @@ import jakarta.json.JsonObjectBuilder;
 import it.betfaces.app.Texts;
 import it.betfaces.feed.Match;
 
-/** Wire format of the live board. Always the whole board, so a skipped message loses nothing. */
+/** Wire format of the live board: the whole of it for the API, matches and messages for the channels. */
 final class BoardJson {
 
     private BoardJson() {
@@ -17,10 +17,23 @@ final class BoardJson {
 
     static String of(List<Match> matches) {
         JsonArrayBuilder array = Json.createArrayBuilder();
-        for (Match match : matches) {
-            JsonObjectBuilder odds = Json.createObjectBuilder();
-            match.odds().forEach((selection, price) -> odds.add(selection.name(), price));
-            array.add(Json.createObjectBuilder()
+        matches.forEach(match -> array.add(object(match)));
+        return array.build().toString();
+    }
+
+    static String one(Match match) {
+        return object(match).build().toString();
+    }
+
+    /** A message of a channel around matches already written; {@code full} when it holds them all. */
+    static String message(boolean full, List<String> matches) {
+        return "{\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]}";
+    }
+
+    private static JsonObjectBuilder object(Match match) {
+        JsonObjectBuilder odds = Json.createObjectBuilder();
+        match.odds().forEach((selection, price) -> odds.add(selection.name(), price));
+        return Json.createObjectBuilder()
                     .add("slot", match.slot())
                     .add("id", match.id())
                     .add("home", match.home())
@@ -34,9 +47,7 @@ final class BoardJson {
                     .add("score", match.homeGoals() + " - " + match.awayGoals())
                     .add("finished", match.finished())
                     .add("suspended", match.suspended())
-                    .add("odds", odds));
-        }
-        return array.build().toString();
+                    .add("odds", odds);
     }
 
     private static JsonObjectBuilder labels(Match match) {
