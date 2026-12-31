@@ -164,6 +164,7 @@ def sports(board):
 def across_sports():
     """One bet on a football, a tennis and a basketball match, through the API."""
     player = next(c for c in api(A, "wallet", method="POST")[1].get_all("Set-Cookie")).split(";")[0]
+    seen = []
     for _ in range(12):
         page = fetch(A)[0]
         offers = [stable_offers(page, sport) for sport in SPORTS]
@@ -174,9 +175,12 @@ def across_sports():
             if status == 200:
                 break
             assert status == 409, (status, answer)
+            seen.append((answer["outcome"], picks))
+        else:
+            seen.append([len(o) for o in offers])
         time.sleep(1)
     else:
-        sys.exit("no bet across the three sports was accepted")
+        sys.exit("no bet across the three sports was accepted: %s" % seen[-4:])
     legs = answer["wallet"]["bets"][0]["legs"]
     assert len(legs) == 3 and answer["wallet"]["balance"] == 990, answer
 
