@@ -41,6 +41,14 @@ public final class BettingService {
      * @param odds the odds the client saw, in hundredths
      */
     public Result place(String user, String key, String matchId, Selection selection, int odds, long stake) {
+        return place(user, key, matchId, selection, odds, stake, false);
+    }
+
+    /**
+     * @param takeHigher the player takes a higher price than the one seen, never a lower one
+     */
+    public Result place(String user, String key, String matchId, Selection selection, int odds, long stake,
+                        boolean takeHigher) {
         if (!isUuid(key) || selection == null || stake < 1 || stake > MAX_STAKE) {
             return Result.INVALID;
         }
@@ -57,11 +65,12 @@ public final class BettingService {
         if (match == null || !match.odds().containsKey(selection)) {
             return Result.MARKET_CLOSED;
         }
-        if (match.odds().get(selection) != odds) {
+        int current = match.odds().get(selection);
+        if (current != odds && !(takeHigher && current > odds)) {
             return Result.ODDS_CHANGED;
         }
-        Bet bet = new Bet(key, match.id(), match.home() + " - " + match.away(), selection, odds, stake,
-                now.plus(ACCEPTANCE_DELAY), Bet.Status.PENDING);
+        Bet bet = new Bet(key, match.id(), match.home() + " - " + match.away(), selection, current, stake,
+                now.plus(ACCEPTANCE_DELAY), Bet.Status.PENDING, takeHigher);
         return switch (store.place(user, bet)) {
             case PLACED -> Result.PLACED;
             case DUPLICATE -> Result.DUPLICATE;
@@ -92,11 +101,14 @@ public final class BettingService {
     }
 
     private void resolve(String user, Bet bet) {
-        boolean stillOffered = feed.match(bet.matchId(), bet.acceptAt())
+        // Null when the market is not on offer at the instant of acceptance.
+        Integer price = feed.match(bet.matchId(), bet.acceptAt())
                 .map(match -> match.odds().get(bet.selection()))
-                .map(price -> Math.abs(price - bet.odds()) * 100 <= bet.odds() * TOLERANCE_PERCENT)
-                .orElse(false);
-        if (stillOffered) {
+                .orElse(null);
+        if (price != null && bet.takeHigher() && price > bet.odds()) {
+            store.accept(user, bet.key(), price);
+        }
+        else if (price != null && Math.abs(price - bet.odds()) * 100 <= bet.odds() * TOLERANCE_PERCENT) {
             store.transition(user, bet.key(), Bet.Status.PENDING, Bet.Status.ACCEPTED, 0);
         }
         else {

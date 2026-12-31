@@ -33,10 +33,75 @@ def balance():
     return int(re.search(r"Saldo: (\d+)", text("[id='account:wallet']")).group(1))
 
 
+def clear():
+    js("const r = document.getElementById('remove'); if (!r.hidden) r.click()")
+
+
+def value(name):
+    return js("return document.getElementById(arguments[0]).value", name)
+
+
+def slip_features():
+    """What the slip does on its own, with the live push stopped so that the test sets the prices."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
+                           {"source": "window.WebSocket = function () { return {}; };"})
+    driver.refresh()
+    WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
+    clear()
+    button = "document.querySelector('#board tbody button.price:not([disabled])')"
+    js(button + ".click()")
+    assert js("return " + button + ".classList.contains('picked')"), "the chosen price is not marked"
+    agreed = int(value("odds"))
+    js("document.querySelector('button[data-stake=\\'50\\']').click()")
+    assert text("#win") == "Vincita potenziale: %d gettoni" % (50 * agreed // 100), text("#win")
+
+    def move(odds):
+        js(button + ".dataset.odds = arguments[0]", str(odds) if odds else "")
+        js("document.getElementById('slip').dispatchEvent(new Event('change'))")
+
+    def blocked():
+        return js("return document.getElementById('play').classList.contains('blocked')")
+
+    move(agreed - 1)
+    assert "Quota cambiata" in text("#notice") and blocked(), "a lower price went unnoticed"
+    bets = js(BETS)
+    js("document.getElementById('play').click()")
+    time.sleep(1.5)
+    assert js(BETS) == bets, "a bet was placed at a price the player had not agreed to"
+    js("document.getElementById('acceptOdds').click()")
+    assert int(value("odds")) == agreed - 1 and not blocked(), "the new price was not accepted"
+    move(agreed + 20)
+    assert "Quota cambiata" in text("#notice") and blocked(), "a higher price went unnoticed"
+    js("document.getElementById('higher').click()")
+    assert int(value("odds")) == agreed + 20 and not blocked(), "the better price was not taken"
+    assert "Quota salita" in text("#notice"), text("#notice")
+    move(None)
+    assert "sospeso" in text("#notice") and blocked(), "a suspended market looks open"
+    move(agreed + 20)
+    before = (value("key"), text("#slipText"))
+    driver.refresh()
+    WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
+    assert value("key") == before[0], "the slip was lost on reload"
+    assert js("return document.getElementById('higher').checked"), "the preference was lost on reload"
+    js("""const s = JSON.parse(sessionStorage.getItem('quotaviva.slip')); s.matchId = 'gone';
+          sessionStorage.setItem('quotaviva.slip', JSON.stringify(s))""")
+    driver.refresh()
+    WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
+    assert "terminata" in text("#notice") and blocked(), "a finished match looks open"
+    js("document.getElementById('remove').click()")
+    assert value("key") == "" and text("#slipText") == "Scegli una quota.", "the slip was not emptied"
+    assert not js("return document.getElementById('remove').offsetParent"), "a hidden button still shows"
+    js(button + ".click()")
+    js(button + ".click()")
+    assert value("key") == "", "a second click did not take the price off"
+    driver.save_screenshot("slip.png")
+
+
 def play(stake):
     """Chooses a price, bets the stake and waits for the wallet to show it."""
     for _ in range(15):
         before = balance()
+        clear()  # clicking the price already on the slip would take it off
         driver.find_element(By.CSS_SELECTOR, "button.price:not([disabled])").click()
         field = driver.find_element(By.CSS_SELECTOR, "input[id^='stake'][id$='_input']")
         driver.execute_script("arguments[0].select()", field)
@@ -94,6 +159,7 @@ try:
             break
     assert placed >= 3, "only %d bets were placed on the slow line" % placed
     driver.delete_network_conditions()
+    slip_features()
 
     errors = [entry for entry in driver.get_log("browser") if entry["level"] == "SEVERE"]
     assert not errors, errors

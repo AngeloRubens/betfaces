@@ -20,27 +20,136 @@
         return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
     }
 
+    // The slip lives in the browser and survives a reload; the server checks it all again.
+    var STORE = "quotaviva.slip";
+    var slip = null; // {key, matchId, selection, odds, name}: odds is the price the player agreed to
+
+    function save() {
+        if (slip) {
+            sessionStorage.setItem(STORE, JSON.stringify(slip));
+        } else {
+            sessionStorage.removeItem(STORE);
+        }
+    }
+
+    function cell() {
+        var row = slip && board.querySelector('tr[data-id="' + CSS.escape(slip.matchId) + '"]');
+        return row ? row.querySelector('button.price[data-selection="' + CSS.escape(slip.selection) + '"]') : null;
+    }
+
+    /** What stands between the slip and a bet, or null. A better price may be taken on the way. */
+    function problem() {
+        var button = cell();
+        if (!button || button.closest("tr").querySelector(".minute").textContent === "Fine") {
+            return {text: "Partita terminata."};
+        }
+        var live = Number(button.dataset.odds);
+        if (!live) {
+            return {text: "Mercato sospeso."};
+        }
+        if (live > slip.odds && field("higher").checked) {
+            slip.moved = "Quota salita: " + price(slip.odds) + " \u2192 " + price(live);
+            slip.odds = live;
+            save();
+        }
+        return live === slip.odds ? null
+            : {text: "Quota cambiata: " + price(slip.odds) + " \u2192 " + price(live), live: live};
+    }
+
+    function stake() {
+        return parseInt(field("stake_input").value, 10) || 0;
+    }
+
+    function show(id, text) {
+        var element = field(id);
+        element.hidden = !text;
+        return element;
+    }
+
+    function render() {
+        board.querySelectorAll("button.picked").forEach(function (button) {
+            button.classList.remove("picked");
+        });
+        var found = slip ? problem() : null;
+        if (slip && cell()) {
+            cell().classList.add("picked");
+        }
+        ["key", "matchId", "selection", "odds"].forEach(function (id) {
+            field(id).value = slip ? slip[id] : "";
+        });
+        field("slipText").textContent = slip ? slip.name + " a " + price(slip.odds) : "Scegli una quota.";
+        var note = found ? found.text : slip && slip.moved;
+        show("notice", note);
+        field("noticeText").textContent = note || "";
+        show("acceptOdds", found && found.live);
+        show("remove", slip);
+        // The same whole-token division the server pays with.
+        var win = slip && stake() > 0 ? Math.floor(stake() * slip.odds / 100) : 0;
+        show("win", win).textContent = win ? "Vincita potenziale: " + win + " gettoni" : "";
+        var play = field("play");
+        play.classList.toggle("blocked", Boolean(found));
+        play.setAttribute("aria-disabled", String(Boolean(found)));
+    }
+
+    function choose(next) {
+        slip = next;
+        save();
+        render();
+    }
+
     board.addEventListener("click", function (event) {
         var button = event.target.closest("button.price");
         if (!button || button.disabled) {
             return;
         }
+        if (button.classList.contains("picked")) {
+            choose(null);
+            return;
+        }
         var row = button.closest("tr");
-        field("key").value = newKey();
-        field("matchId").value = row.dataset.id;
-        field("selection").value = button.dataset.selection;
-        field("odds").value = button.dataset.odds;
-        var column = button.closest("td").cellIndex;
-        field("slipText").textContent = row.querySelector(".teams").textContent + " \u2014 "
-            + board.tHead.rows[0].cells[column].textContent + " a " + price(Number(button.dataset.odds));
+        choose({
+            key: newKey(),
+            matchId: row.dataset.id,
+            selection: button.dataset.selection,
+            odds: Number(button.dataset.odds),
+            name: row.querySelector(".teams").textContent + " \u2014 "
+                + board.tHead.rows[0].cells[button.closest("td").cellIndex].textContent
+        });
     });
 
-    window.quotavivaClear = function (key) {
-        if (field("key").value !== key) {
-            return; // another price was chosen while the bet was in flight
+    var form = field("slip");
+
+    form.addEventListener("click", function (event) {
+        var quick = event.target.closest("button[data-stake]");
+        if (quick) {
+            PF("stakeInput").setValue(quick.dataset.stake);
+            render();
+        } else if (event.target.id === "remove") {
+            choose(null);
+        } else if (event.target.id === "acceptOdds") {
+            var button = cell();
+            if (button && Number(button.dataset.odds)) {
+                slip.odds = Number(button.dataset.odds);
+                slip.moved = null;
+                save();
+            }
+            render();
         }
-        ["key", "matchId", "selection", "odds"].forEach(function (id) { field(id).value = ""; });
-        field("slipText").textContent = "Scegli una quota.";
+    });
+
+    ["input", "keyup", "change"].forEach(function (type) {
+        form.addEventListener(type, render);
+    });
+
+    window.quotavivaReady = function () {
+        render();
+        return !slip || !problem();
+    };
+
+    window.quotavivaClear = function (key) {
+        if (slip && slip.key === key) { // another price may have been chosen while the bet was in flight
+            choose(null);
+        }
     };
 
     function apply(match) {
@@ -64,12 +173,6 @@
                 button.classList.add(next > previous ? "up" : "down");
             }
             button.dataset.odds = next || "";
-            if (next && next !== previous && field("matchId").value === match.id
-                && field("selection").value === button.dataset.selection) {
-                field("odds").value = next;
-                var text = field("slipText");
-                text.textContent = text.textContent.replace(/[0-9.]+$/, price(next));
-            }
         });
     }
 
@@ -81,6 +184,7 @@
         socket.onmessage = function (event) {
             delay = 1000;
             JSON.parse(event.data).forEach(apply);
+            render();
         };
         socket.onclose = function () {
             // Any node will do, so just try again, more slowly each time.
@@ -89,5 +193,17 @@
         };
     }
 
+    field("higher").checked = localStorage.getItem("quotaviva.higher") === "true";
+    field("higher").addEventListener("change", function () {
+        localStorage.setItem("quotaviva.higher", String(this.checked));
+        render();
+    });
+    try {
+        slip = JSON.parse(sessionStorage.getItem(STORE));
+    } catch (ignored) {
+        slip = null;
+    }
+    // The stake widget is built after this script: render once the page is complete.
+    window.addEventListener("load", render);
     connect();
 }());

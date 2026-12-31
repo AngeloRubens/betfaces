@@ -10,6 +10,12 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | PrimeFaces | 17.0.0-M3 |
 | OmniFaces | 5.6.1 (5.5.8 su Quarkus) |
 
+## Schedina
+Vive nel browser e resta dopo un ricaricamento; il server ricontrolla tutto al momento della giocata.
+Se la quota si muove, il mercato si sospende o la partita finisce, "Gioca" si blocca e la schedina lo
+dice. Le quote migliori si possono accettare in automatico. C'è la vincita potenziale e ci sono le
+puntate rapide. La giocata multipla non c'è.
+
 ## Runtime
 
 Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.

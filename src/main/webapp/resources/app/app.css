@@ -24,6 +24,13 @@ tbody tr:hover { background: var(--p-content-hover-background); }
 .price.down { animation: down 1.2s; }
 tr.suspended .teams::after { content: " (sospesa)"; color: var(--p-red-400); }
 .bets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
-.stake { display: flex; gap: .5rem; }
+/* .p-button sets a display of its own, which would otherwise win over the attribute. */
+[hidden] { display: none !important; }
+.stake, .quick { display: flex; gap: .5rem; }
+.quick { margin-bottom: .5rem; }
+.higher { display: flex; gap: .5rem; align-items: center; margin-top: .5rem; }
+.notice:not([hidden]) { display: flex; gap: .5rem; align-items: center; color: var(--p-orange-500); }
+.price.p-button.picked { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
+.stake .blocked { opacity: .5; cursor: not-allowed; }
 @keyframes up { from { background: var(--p-quotaviva-odds-up); } }
 @keyframes down { from { background: var(--p-quotaviva-odds-down); } }

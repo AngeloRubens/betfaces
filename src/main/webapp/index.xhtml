@@ -54,18 +54,37 @@
                 <p:card header="Schedina">
                     <h:form id="slip" prependId="false">
                         <p id="slipText">Scegli una quota.</p>
+                        <p id="notice" class="notice" role="status" hidden="hidden">
+                            <span id="noticeText"></span>
+                            <button type="button" id="acceptOdds" class="p-button p-component p-button-sm"
+                                    hidden="hidden">Accetta</button>
+                        </p>
+                        <p id="win" hidden="hidden"></p>
+                        <button type="button" id="remove" class="p-button p-component p-button-text p-button-sm"
+                                hidden="hidden">Togli dalla schedina</button>
                         <h:inputHidden id="key" value="#{board.key}"/>
                         <h:inputHidden id="matchId" value="#{board.matchId}"/>
                         <h:inputHidden id="selection" value="#{board.selection}"/>
                         <h:inputHidden id="odds" value="#{board.odds}"/>
+                        <div class="quick">
+                            <ui:repeat value="#{[5, 10, 50]}" var="amount">
+                                <button type="button" class="p-button p-component p-button-outlined p-button-sm"
+                                        data-stake="#{amount}">#{amount}</button>
+                            </ui:repeat>
+                        </div>
                         <div class="stake">
-                            <p:inputNumber id="stake" value="#{board.stake}" minValue="1" maxValue="500"
-                                           decimalPlaces="0"/>
+                            <p:inputNumber id="stake" widgetVar="stakeInput" value="#{board.stake}" minValue="1"
+                                           maxValue="500" decimalPlaces="0"/>
                             <!-- async: a queued request would read the form later, after another choice. -->
-                            <p:commandButton value="Gioca" action="#{board.place}" async="true" process="@form"
-                                             update="messages :account:wallet"
+                            <p:commandButton id="play" value="Gioca" action="#{board.place}" async="true"
+                                             process="@form" update="messages :account:wallet"
+                                             onclick="if (!quotavivaReady()) { return false; }"
                                              oncomplete="if (args.placed) { quotavivaClear(args.placed); }"/>
                         </div>
+                        <label class="higher">
+                            <h:selectBooleanCheckbox id="higher" value="#{board.takeHigher}"/>
+                            Accetta da solo le quote migliori
+                        </label>
                     </h:form>
                 </p:card>
                 <p:messages id="messages"/>

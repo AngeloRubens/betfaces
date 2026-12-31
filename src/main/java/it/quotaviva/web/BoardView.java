@@ -37,6 +37,7 @@ public class BoardView {
     private String selection;
     private int odds;
     private Integer stake = 10;
+    private boolean takeHigher;
 
     public List<Match> getMatches() {
         if (matches == null) {
@@ -97,7 +98,7 @@ public class BoardView {
 
     public void place() {
         BettingService.Result result = services.betting().place(user(), key, matchId, parse(selection), odds,
-                stake == null ? 0 : stake);
+                stake == null ? 0 : stake, takeHigher);
         boolean ok = result == BettingService.Result.PLACED || result == BettingService.Result.DUPLICATE;
         String text = switch (result) {
             case PLACED, DUPLICATE -> "Giocata ricevuta";
@@ -158,6 +159,14 @@ public class BoardView {
 
     public void setOdds(int odds) {
         this.odds = odds;
+    }
+
+    public boolean isTakeHigher() {
+        return takeHigher;
+    }
+
+    public void setTakeHigher(boolean takeHigher) {
+        this.takeHigher = takeHigher;
     }
 
     public Integer getStake() {

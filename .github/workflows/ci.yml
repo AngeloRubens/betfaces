@@ -64,6 +64,7 @@ jobs:
           name: quotaviva-${{ matrix.runtime }}
           path: |
             board.png
+            slip.png
             target/quotaviva.war
             target/primefaces-tokens.zip
             design/quotaviva.tokens.json

@@ -126,6 +126,20 @@ public final class InMemoryBetStore implements BetStore {
     }
 
     @Override
+    public boolean accept(String user, String key, int odds) {
+        AtomicReference<Boolean> result = new AtomicReference<>(false);
+        accounts.computeIfPresent(user, (id, account) -> {
+            Bet bet = account.bets.get(key);
+            if (bet != null && bet.status() == Bet.Status.PENDING) {
+                account.bets.put(key, bet.acceptedAt(odds));
+                result.set(true);
+            }
+            return account;
+        });
+        return result.get();
+    }
+
+    @Override
     public List<Bet> bets(String user) {
         List<Bet> result = new ArrayList<>();
         accounts.computeIfPresent(user, (key, account) -> {

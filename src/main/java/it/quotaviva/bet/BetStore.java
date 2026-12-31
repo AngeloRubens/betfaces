@@ -22,6 +22,12 @@ public interface BetStore {
      */
     boolean transition(String user, String key, Bet.Status expected, Bet.Status next, long credit);
 
+    /**
+     * Accepts a pending bet at the given odds, only if it is still pending: the other half of
+     * {@link #transition} for a price that moved in the player's favour.
+     */
+    boolean accept(String user, String key, int odds);
+
     /** The user's bets, newest first. */
     List<Bet> bets(String user);
 }
