@@ -22,7 +22,7 @@ tbody tr:hover { background: var(--p-content-hover-background); }
 .price.p-button { min-width: 4.5rem; justify-content: center; color: light-dark(#7a5200, var(--p-betfaces-odds-color)); }
 .price.up { animation: up 1.2s; }
 .price.down { animation: down 1.2s; }
-tr.suspended .names::after { content: " (sospesa)"; color: var(--p-red-400); }
+tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); }
 .bets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
 /* .p-button sets a display of its own, which would otherwise win over the attribute. */
 [hidden] { display: none !important; }

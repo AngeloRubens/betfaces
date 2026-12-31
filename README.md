@@ -49,6 +49,30 @@ Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
   se la quota si è mossa al massimo del 5%.
 - Saldo e giocate dietro l'interfaccia `BetStore`, con operazioni atomiche e chiave di idempotenza.
 
+## Strati e punti d'ingresso
+
+Le regole stanno in classi Java senza tipi web (`feed`, `bet`) e dietro un'unica facciata,
+`it.betfaces.app.BettingFacade`: riceve l'id del giocatore e record serializzabili, risponde con codici
+di esito. La pagina Faces e l'API JSON (`ApiResource`) la usano entrambe e si limitano ad adattare;
+validazioni e testi sono in un posto solo. I testi (nome dell'applicazione compreso) stanno nel
+resource bundle `src/main/resources/it/betfaces/messages.properties`: la pagina lo legge come `#{msg}`, lo
+script li riceve come attributi `data-`, i test leggono lo stesso file. L'interfaccia non ha annotazioni
+EJB (Quarkus non ha EJB e l'EJB remoto non è nel Web Profile): per esporla in remoto basta un modulo a
+parte con un bean `@Stateless @Remote` che delega, per scalare la logica su un server applicativo
+completo, insieme a un `BetStore` condiviso.
+
+## API JSON
+
+| Metodo | Percorso | Note |
+|---|---|---|
+| GET | `/api/board` | partite e quote, uguale per tutti (`s-maxage=5`) |
+| POST | `/api/wallet` | saldo e giocate; assegna il cookie d'identità a chi non l'ha |
+| GET | `/api/wallet` | saldo e giocate di chi ha il cookie, altrimenti 401; `private, no-store` |
+| POST | `/api/bets` | `{"key": "<uuid>", "stake": 10, "takeHigher": false, "picks": [{"matchId": "0-1", "selection": "HOME", "odds": 200}]}` |
+
+Le POST richiedono l'header `Origin` dello stesso sito (o `Sec-Fetch-Site: same-origin`). Davanti a un
+CDN tutto ciò che è sotto `/api/`, tranne `/api/board`, va passato senza cache e con il suo cookie.
+
 ## Stile e Figma
 
 PrimeFaces 17 usa design token (variabili CSS). Quelli del marchio stanno in

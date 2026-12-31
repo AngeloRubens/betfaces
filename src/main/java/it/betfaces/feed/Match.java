@@ -1,5 +1,6 @@
 package it.betfaces.feed;
 
+import java.io.Serializable;
 import java.util.Map;
 
 /**
@@ -7,5 +8,5 @@ import java.util.Map;
  * cannot be bet on right now is absent from the map.
  */
 public record Match(String id, int slot, String home, String away, int minute, int homeGoals,
-                    int awayGoals, boolean finished, boolean suspended, Map<Selection, Integer> odds) {
+                    int awayGoals, boolean finished, boolean suspended, Map<Selection, Integer> odds) implements Serializable {
 }

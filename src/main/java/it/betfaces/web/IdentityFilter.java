@@ -37,7 +37,8 @@ public class IdentityFilter extends HttpFilter {
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
-        if (isAnonymous(request.getRequestURI().substring(request.getContextPath().length()))) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (isAnonymous(path)) {
             chain.doFilter(request, response);
             return;
         }
@@ -55,6 +56,14 @@ public class IdentityFilter extends HttpFilter {
         }
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("X-Frame-Options", "DENY");
+        // Everything under the API is personal but the board: deny by default.
+        if (safe && path.startsWith("/api/") && !"/api/board".equals(path)) {
+            // Read, never issued, and no cache may keep the answer.
+            response.setHeader("Cache-Control", "private, no-store");
+            cookie(request).flatMap(services.identity()::verify).ifPresent(id -> request.setAttribute(USER, id));
+            chain.doFilter(request, response);
+            return;
+        }
         if (safe) {
             // No identity is read or issued: the wallet asks for it by POST. The same bytes for everyone,
             // except for those who chose a preset or a direction, which PrimeFaces reads from cookies.

@@ -1,42 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:f="jakarta.faces.core"
+<html xmlns:f="jakarta.faces.core"
       xmlns:h="jakarta.faces.html"
       xmlns:ui="jakarta.faces.facelets"
       xmlns:p="primefaces"
       xmlns:pc="jakarta.faces.composite/primefaces" lang="it" data-p-density="compact">
 <f:view transient="true" contentType="text/html">
     <h:head>
-        <title>BetFaces — demo con gettoni senza valore</title>
+        <title>#{msg['site.title']}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <!-- No icon: without this the browser asks for /favicon.ico and logs an error. -->
         <link rel="icon" href="data:,"/>
-        <h:outputStylesheet library="app" name="tokens.css"/>
-        <h:outputStylesheet library="app" name="app.css"/>
     </h:head>
     <h:body>
+        <!-- Declared in the body, so that they come after the theme PrimeFaces puts in the head. -->
+        <h:outputStylesheet library="app" name="tokens.css"/>
+        <h:outputStylesheet library="app" name="app.css"/>
         <header>
-            <strong>BetFaces</strong>
-            <span>Demo tecnica: squadre inventate, gettoni senza valore, nessun denaro.</span>
+            <strong>#{msg['app.name']}</strong>
+            <span>#{msg['demo.notice']}</span>
         </header>
         <main>
             <section>
                 <table id="board" data-socket="#{request.contextPath}/ws/odds">
                     <thead>
                         <tr>
-                            <th>Min</th>
-                            <th>Partita</th>
-                            <th>Risultato</th>
-                            <ui:repeat value="#{board.selections}" var="s"><th>#{board.label(s)}</th></ui:repeat>
+                            <th>#{msg['board.minute']}</th>
+                            <th>#{msg['board.match']}</th>
+                            <th>#{msg['board.score']}</th>
+                            <ui:repeat id="headings" value="#{board.selections}" var="s"><th>#{board.label(s)}</th></ui:repeat>
                         </tr>
                     </thead>
                     <tbody>
-                        <ui:repeat value="#{board.matches}" var="m">
-                            <tr data-slot="#{m.slot}" data-id="#{m.id}" data-names="#{m.home} - #{m.away}">
-                                <td class="minute">#{m.finished ? 'Fine' : m.minute}</td>
+                        <ui:repeat id="matches" value="#{board.matches}" var="m">
+                            <tr data-slot="#{m.slot}" data-id="#{m.id}" data-names="#{m.home} - #{m.away}" data-finished="#{m.finished}">
+                                <td class="minute">#{m.finished ? msg['board.finished'] : m.minute}</td>
                                 <td class="teams">
-                                    <div class="names">
+                                    <div class="names" data-note="#{msg['board.suspended']}">
                                         <div class="side">
                                             <h:graphicImage library="crests" name="#{board.crest(m.home)}" alt="" styleClass="crest home"/>
                                             <span class="name home">#{m.home}</span>
@@ -48,16 +48,16 @@
                                     </div>
                                 </td>
                                 <td class="score">#{m.homeGoals} - #{m.awayGoals}</td>
-                                <ui:repeat value="#{board.selections}" var="s">
+                                <ui:repeat id="prices" value="#{board.selections}" var="s">
                                     <td>
                                         <!-- Two buttons: MyFaces writes disabled="" for a null value. -->
                                         <ui:fragment rendered="#{not empty m.odds[s]}">
                                             <button type="button" data-selection="#{s}" data-odds="#{m.odds[s]}"
-                                                    class="price p-button p-component p-button-secondary">#{board.price(m.odds[s])}</button>
+                                                    class="price p-button p-component p-button-secondary"><h:outputText value="#{m.odds[s]}" converter="betfaces.odds"/></button>
                                         </ui:fragment>
                                         <ui:fragment rendered="#{empty m.odds[s]}">
                                             <button type="button" data-selection="#{s}" data-odds="" disabled="disabled"
-                                                    class="price p-button p-component p-button-secondary">#{board.price(m.odds[s])}</button>
+                                                    class="price p-button p-component p-button-secondary">#{msg['board.closed']}</button>
                                         </ui:fragment>
                                     </td>
                                 </ui:repeat>
@@ -68,63 +68,65 @@
             </section>
 
             <aside>
-                <p:card header="Schedina">
-                    <h:form id="slip" prependId="false">
-                        <div id="slipText">Scegli una quota.</div>
+                <p:card id="slipCard" header="#{msg['slip.title']}">
+                    <h:form id="slip">
+                        <div id="slipText">#{msg['slip.empty']}</div>
                         <p id="total" hidden="hidden"></p>
                         <p id="notice" class="notice" role="status" hidden="hidden">
                             <span id="noticeText"></span>
                             <button type="button" id="acceptOdds" class="p-button p-component p-button-sm"
-                                    hidden="hidden">Accetta</button>
+                                    hidden="hidden">#{msg['slip.accept']}</button>
                         </p>
                         <p id="win" hidden="hidden"></p>
                         <button type="button" id="remove" class="p-button p-component p-button-outlined p-button-sm"
-                                hidden="hidden">Svuota la schedina</button>
-                        <h:inputHidden id="key" value="#{board.key}"/>
-                        <h:inputHidden id="legs" value="#{board.legs}"/>
+                                hidden="hidden">#{msg['slip.clear']}</button>
+                        <h:inputHidden id="key" value="#{betSlip.key}"/>
+                        <h:message id="keyMessage" for="key"/>
+                        <h:inputHidden id="legs" value="#{betSlip.picks}" converter="betfaces.picks"/>
+                        <h:message id="legsMessage" for="legs"/>
                         <div class="quick">
-                            <ui:repeat value="#{[5, 10, 50]}" var="amount">
+                            <ui:repeat id="quick" value="#{[5, 10, 50]}" var="amount">
                                 <button type="button" class="p-button p-component p-button-outlined p-button-sm"
                                         data-stake="#{amount}">#{amount}</button>
                             </ui:repeat>
                         </div>
                         <div class="stake">
-                            <p:inputNumber id="stake" widgetVar="stakeInput" value="#{board.stake}" minValue="1"
-                                           maxValue="500" decimalPlaces="0"/>
+                            <p:inputNumber id="stake" widgetVar="stakeInput" value="#{betSlip.stake}" minValue="1"
+                                           maxValue="#{betSlip.maxStake}" decimalPlaces="0"/>
                             <!-- async: a queued request would read the form later, after another choice. -->
-                            <p:commandButton id="play" value="Gioca" action="#{board.place}" async="true"
-                                             process="@form" update="messages :account:wallet"
+                            <p:commandButton id="place" value="#{msg['slip.play']}" action="#{betSlip.place}" async="true"
+                                             process="@form" update="messages stakeMessage :account:wallet"
                                              onclick="if (!betfacesReady()) { return false; }"
                                              oncomplete="if (args.placed) { betfacesClear(args.placed); }"/>
                         </div>
+                        <p:message id="stakeMessage" for="stake" display="text"/>
                         <label class="higher">
-                            <h:selectBooleanCheckbox id="higher" value="#{board.takeHigher}"/>
-                            Accetta da solo le quote migliori
+                            <h:selectBooleanCheckbox id="higher" value="#{betSlip.takeHigher}"/>
+                            <h:message id="higherMessage" for="higher"/>
+                            #{msg['slip.takeHigher']}
                         </label>
                     </h:form>
                 </p:card>
-                <p:messages id="messages"/>
+                <p:messages id="messages" redisplay="false"/>
                 <h:form id="account">
                     <p:outputPanel id="wallet">
-                        <ui:fragment rendered="#{board.shell}"><p class="loading">Carico il saldo…</p></ui:fragment>
-                        <ui:fragment rendered="#{not board.shell}">
-                        <p:card header="Saldo: #{board.balance} gettoni">
+                        <ui:fragment rendered="#{wallet.shell}"><p class="loading">#{msg['wallet.loading']}</p></ui:fragment>
+                        <p:card id="walletCard" header="#{wallet.title}" rendered="#{not wallet.shell}">
                             <ul class="bets">
-                                <ui:repeat value="#{board.bets}" var="b">
+                                <ui:repeat id="bets" value="#{wallet.bets}" var="b">
                                     <li data-key="#{b.key}">
-                                        <ui:repeat value="#{b.legs}" var="l">
-                                            <span class="leg">#{l.label} — #{board.label(l.selection)} a #{board.price(l.odds)},</span>
+                                        <ui:repeat id="legs" value="#{b.legs}" var="l">
+                                            <span class="leg">#{wallet.leg(l)}</span>
                                         </ui:repeat>
-                                        <ui:fragment rendered="#{b.legs.size() gt 1}">multipla a #{board.total(b.odds())},</ui:fragment>
-                                        #{b.stake} gettoni
-                                        <p:tag value="#{board.status(b.status)}" severity="#{board.severity(b.status)}"/>
+                                        <ui:fragment rendered="#{b.legs.size() gt 1}">#{wallet.accumulator(b)}</ui:fragment>
+                                        #{wallet.stake(b)}
+                                        <p:tag value="#{wallet.status(b.status)}" severity="#{wallet.severity(b.status)}"/>
                                     </li>
                                 </ui:repeat>
                             </ul>
                         </p:card>
-                        </ui:fragment>
                     </p:outputPanel>
-                    <p:remoteCommand name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
+                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
                     <p:poll id="poll" interval="2" process="@this" update="wallet" global="false"/>
                 </h:form>
                 <!-- PrimeFaces 17 theme settings: kept in the browser, nothing on the server. -->
@@ -133,10 +135,25 @@
         </main>
         <!-- The live board needs the crest of any team: these URLs carry version and CDN host. -->
         <div id="crests" hidden="hidden">
-            <ui:repeat value="#{board.cities}" var="city">
+            <ui:repeat id="cities" value="#{board.cities}" var="city">
                 <span data-city="#{city}" data-src="#{resource['crests:'.concat(city.toLowerCase()).concat('.svg')]}"></span>
             </ui:repeat>
         </div>
+        <!-- The words the script writes, from the same bundle. -->
+        <div id="texts" hidden="hidden"
+             data-board-finished="#{msg['board.finished']}"
+             data-slip-empty="#{msg['slip.empty']}"
+             data-slip-remove="#{msg['slip.remove']}"
+             data-slip-finished="#{msg['slip.finished']}"
+             data-slip-suspended="#{msg['slip.suspended']}"
+             data-slip-up="#{msg['slip.up']}"
+             data-slip-changed="#{msg['slip.changed']}"
+             data-slip-stale="#{msg['slip.stale']}"
+             data-slip-full="#{msg['slip.full']}"
+             data-slip-accumulator="#{msg['slip.accumulator']}"
+             data-slip-win="#{msg['slip.win']}"
+             data-slip-win-max="#{msg['slip.winMax']}"
+             data-wallet-loading="#{msg['wallet.loading']}"></div>
         <h:outputScript library="app" name="app.js" target="body"/>
     </h:body>
 </f:view>

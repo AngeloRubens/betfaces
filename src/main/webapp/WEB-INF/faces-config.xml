@@ -4,6 +4,13 @@
               xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-facesconfig_4_1.xsd"
               version="4.1">
     <application>
+        <locale-config>
+            <default-locale>it</default-locale>
+        </locale-config>
+        <resource-bundle>
+            <base-name>it.betfaces.messages</base-name>
+            <var>msg</var>
+        </resource-bundle>
         <!-- Our own resources have no version in their URL, and they are cached for a year. -->
         <resource-handler>org.omnifaces.resourcehandler.VersionedResourceHandler</resource-handler>
         <!-- The crests come from a CDN: see web.xml. The versioned handler leaves those URLs alone. -->

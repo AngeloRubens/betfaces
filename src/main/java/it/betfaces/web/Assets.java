@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.zip.CRC32;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -21,15 +22,17 @@ public class Assets {
     @Inject
     private ServletContext context;
 
-    private volatile String version;
+    private String version;
+
+    @PostConstruct
+    void init() {
+        CRC32 sum = new CRC32();
+        List.of("app/app.js", "app/app.css", "app/tokens.css").forEach(name -> add(sum, name));
+        SimulatedFeed.cities().forEach(city -> add(sum, "crests/" + city.toLowerCase(Locale.ROOT) + ".svg"));
+        version = Long.toHexString(sum.getValue());
+    }
 
     public String getVersion() {
-        if (version == null) {
-            CRC32 sum = new CRC32();
-            List.of("app/app.js", "app/app.css", "app/tokens.css").forEach(name -> add(sum, name));
-            SimulatedFeed.cities().forEach(city -> add(sum, "crests/" + city.toLowerCase(Locale.ROOT) + ".svg"));
-            version = Long.toHexString(sum.getValue());
-        }
         return version;
     }
 

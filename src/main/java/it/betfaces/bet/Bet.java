@@ -1,5 +1,6 @@
 package it.betfaces.bet;
 
+import java.io.Serializable;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.List;
@@ -11,7 +12,7 @@ import it.betfaces.feed.Selection;
  * odds, and only if every leg wins. {@code stake} is in play tokens. With {@code takeHigher} a price
  * that rises before acceptance is given to the player.
  */
-public record Bet(String key, List<Leg> legs, long stake, Instant acceptAt, Status status, boolean takeHigher) {
+public record Bet(String key, List<Leg> legs, long stake, Instant acceptAt, Status status, boolean takeHigher) implements Serializable {
 
     public static final int MAX_LEGS = 8;
     /** The most a bet can pay: an accumulator's product grows without limit. */

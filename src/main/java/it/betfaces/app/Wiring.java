@@ -1,0 +1,40 @@
+package it.betfaces.app;
+
+import java.time.Clock;
+import java.time.Duration;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+
+import it.betfaces.bet.BettingService;
+import it.betfaces.bet.InMemoryBetStore;
+import it.betfaces.feed.OddsFeed;
+import it.betfaces.feed.SimulatedFeed;
+
+/** To move to a distributed cache, only the {@code BetStore} created here changes. */
+@ApplicationScoped
+public class Wiring {
+
+    private final Clock clock = Clock.systemUTC();
+    private final OddsFeed feed = new SimulatedFeed(
+            Long.parseLong(env("BETFACES_SEED", "2026")),
+            Integer.parseInt(env("BETFACES_MATCHES", "20")));
+    private final BettingService betting = new BettingService(feed,
+            new InMemoryBetStore(clock, Duration.ofHours(2), 10_000), clock);
+
+    @Produces
+    public OddsFeed feed() {
+        return feed;
+    }
+
+    /** Dependent scope: the class is final, so it cannot be proxied, and there is one instance anyway. */
+    @Produces
+    public BettingService betting() {
+        return betting;
+    }
+
+    private static String env(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value;
+    }
+}

@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import it.betfaces.app.Texts;
+
 /**
  * What a visitor sees of any error. Not a static file: the server would answer a conditional request
  * for a failed page with 304, a range request with 206, and on Quarkus lose its content type.
@@ -21,8 +23,8 @@ public class ErrorPage extends HttpServlet {
         response.setContentType("text/html;charset=UTF-8");
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("X-Content-Type-Options", "nosniff");
-        response.getWriter().write("<!DOCTYPE html>\n<html lang=\"it\"><head><title>BetFaces</title></head><body><p>"
-                + "Qualcosa è andato storto. <a href=\"" + request.getContextPath() + "/\">Torna al tabellone</a>."
-                + "</p></body></html>\n");
+        response.getWriter().write("<!DOCTYPE html>\n<html lang=\"it\"><head><title>" + Texts.get("app.name")
+                + "</title></head><body><p>" + Texts.get("error.page") + " <a href=\"" + request.getContextPath()
+                + "/\">" + Texts.get("error.back") + "</a>.</p></body></html>\n");
     }
 }
