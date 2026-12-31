@@ -70,7 +70,7 @@ def rows_stacked():
         const boxes = sides.map(side => {
             const img = side.querySelector('img').getBoundingClientRect(), name = side.querySelector('.name');
             const text = name.getBoundingClientRect();
-            return {img, text, one: name.getClientRects().length === 1 && text.height < 2 * parseFloat(getComputedStyle(name).lineHeight || 24)};
+            return {img, text, one: name.getClientRects().length === 1 && text.height < 2 * parseFloat(getComputedStyle(name).fontSize)};
         });
         return boxes.some(b => !b.one || b.img.right > b.text.left + 1 || b.img.bottom < b.text.top || b.img.top > b.text.bottom)
             || boxes[1].text.top < boxes[0].text.bottom - 1;
