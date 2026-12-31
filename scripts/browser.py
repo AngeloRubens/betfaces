@@ -166,6 +166,7 @@ PRICE = "document.querySelector('#board tbody tr[data-sport=\\'%s\\'] button.pri
 
 def one_silent_channel():
     """A slip is blocked by the silence of any sport it needs, and only of those."""
+    driver.delete_all_cookies()  # a new player: open bets would keep their sports followed
     reload()
     clear()
     js(PRICE % "football")
