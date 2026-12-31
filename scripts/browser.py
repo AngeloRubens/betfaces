@@ -520,12 +520,13 @@ def first_visit():
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
         const send = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.send = function () {
-            const wait = window.asked ? 0 : 3000;
+            const wait = window.asked ? 0 : 8000;
             window.asked = true;
             setTimeout(() => send.apply(this, arguments), wait);
         };"""})
     driver.get("http://localhost:8080/")
     WebDriverWait(driver, 10).until(lambda d: live())
+    print("live %.1f s after the page started" % (js("return performance.now()") / 1000))
     assert t("wallet.loading") in text("[id='account:wallet']"), "the wallet came before the check"
     js("document.querySelector('#board tbody button.price:not([disabled])').click()")
     assert js("return betfacesReady()") is False, "a bet can be sent before the player has an identity"
