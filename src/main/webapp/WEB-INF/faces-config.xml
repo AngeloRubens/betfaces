@@ -6,7 +6,7 @@
     <application>
         <!-- Our own resources have no version in their URL, and they are cached for a year. -->
         <resource-handler>org.omnifaces.resourcehandler.VersionedResourceHandler</resource-handler>
-        <!-- Declared after the versioned one, so that it has the last word on the crests' URLs. -->
+        <!-- The crests come from a CDN: see web.xml. The versioned handler leaves those URLs alone. -->
         <resource-handler>org.omnifaces.resourcehandler.CDNResourceHandler</resource-handler>
     </application>
 </faces-config>

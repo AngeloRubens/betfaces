@@ -121,8 +121,9 @@ def main():
     assert mine, "no identity cookie in %r, page starts %r" % (cookies, page[:300])
     cookie = mine[0].split(";")[0]
     buttons = re.findall(r'<button[^>]*data-selection=[^>]*>', page)
-    closed = [b for b in buttons if "disabled" in b]
-    assert buttons and len(closed) < len(buttons) / 2, "%d of %d prices are disabled" % (len(closed), len(buttons))
+    # However many markets are closed right now, a button is disabled exactly when it has no price.
+    wrong = [b for b in buttons if ('data-odds=""' in b) != ("disabled" in b)]
+    assert buttons and not wrong, "%d of %d buttons are wrong: %s" % (len(wrong), len(buttons), wrong[:2])
     assert "HttpOnly" in mine[0] and "SameSite=Lax" in mine[0], mine[0]
 
     _, again = wallet(B, cookie, page)
@@ -204,7 +205,11 @@ def main():
     except urllib.error.HTTPError as error:
         assert error.code == 403, error.code
 
-    for source in re.findall(r'data-src="([^"]+)"', page):
+    crests = set(re.findall(r'data-src="([^"]+)"', page))
+    assert len(crests) == 12, crests
+    shown = set(re.findall(r'<img[^>]* src="([^"]+)"', page))
+    assert shown and shown <= crests, "crests from elsewhere: %s" % (shown - crests)
+    for source in crests:
         # From the CDN, and the very file of this build: a crest changed without a new tag fails here.
         assert source.startswith("https://cdn.jsdelivr.net/gh/"), source
         local = pathlib.Path(__file__).resolve().parent.parent / "src/main/webapp/resources/crests"

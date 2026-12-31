@@ -162,7 +162,7 @@ def bet_again():
     # The second time on a page still loading, whose slip is not restored yet when the wallet is first read.
     for script in ("", """const add = window.addEventListener;
             window.addEventListener = function (type, listener, options) {
-                add.call(window, type, type === 'load' ? e => setTimeout(() => listener(e), 2500) : listener, options);
+                add.call(window, type, type === 'DOMContentLoaded' ? e => setTimeout(() => listener(e), 2500) : listener, options);
             };"""):
         js("""const s = JSON.parse(arguments[0]);
               s.key = '00000000-0000-4000-8000-000000000000';

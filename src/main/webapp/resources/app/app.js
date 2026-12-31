@@ -449,7 +449,8 @@
         });
         render();
     });
-    window.addEventListener("load", function () {
+    // Not "load": that one waits for every image, and the crests come from another host.
+    window.addEventListener("DOMContentLoaded", function () {
         slip = slip || restored();
         loaded = true; // before this, settling would miss the slip still to be restored
         var kept = slip && slip.stake;
