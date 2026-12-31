@@ -137,6 +137,8 @@ tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); 
     td.teams { flex: 1 1 calc(100% - 7rem); min-width: 0; }
     td.score { width: 4.5rem; text-align: right; }
     td.odd { flex: 1 1 18%; min-width: 0; }
+    /* Beside the brand, where it covers no score and no price. */
+    .p-themeconfigurator .p-themeconfigurator-toggle { top: .6rem; bottom: auto; transform: none; }
     td.odd::before { content: attr(data-label); display: block; font-size: .7rem; color: var(--p-text-muted-color); }
     .slipbar {
         display: flex;
@@ -152,5 +154,5 @@ tr.suspended .names::after { content: attr(data-note); color: var(--p-red-400); 
         color: var(--p-betfaces-header-color);
     }
 }
-@keyframes up { from { background: var(--p-betfaces-odds-up); } }
-@keyframes down { from { background: var(--p-betfaces-odds-down); } }
+@keyframes up { from { background: var(--p-betfaces-odds-up); color: var(--p-betfaces-header-color); } }
+@keyframes down { from { background: var(--p-betfaces-odds-down); color: var(--p-betfaces-header-color); } }

@@ -115,7 +115,9 @@ def layout():
     assert js("return document.documentElement.scrollWidth") <= 360 and not wide, "wider than the phone: %s" % wide
     driver.save_screenshot("phone.png")
     driver.find_element(By.CSS_SELECTOR, ".slipbar").click()
-    WebDriverWait(driver, 5).until(lambda d: 0 <= box("#slipPanel")["top"] < 400)
+    # The slip is near the end of the page, so it may not reach the top: all of it must be in sight.
+    WebDriverWait(driver, 5).until(lambda d: box("#slipPanel")["top"] >= 0
+                                   and box("#slipPanel")["bottom"] <= box(".slipbar")["top"])
     driver.save_screenshot("phone-slip.png")
     driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
     js("window.scrollTo({top: 0, behavior: 'instant'})")
