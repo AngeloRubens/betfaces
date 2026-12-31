@@ -104,7 +104,7 @@
                         <p:card header="Saldo: #{board.balance} gettoni">
                             <ul class="bets">
                                 <ui:repeat value="#{board.bets}" var="b">
-                                    <li>
+                                    <li data-key="#{b.key}">
                                         <ui:repeat value="#{b.legs}" var="l">
                                             <span class="leg">#{l.label} — #{board.label(l.selection)} a #{board.price(l.odds)},</span>
                                         </ui:repeat>

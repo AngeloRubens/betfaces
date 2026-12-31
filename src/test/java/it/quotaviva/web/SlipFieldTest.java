@@ -24,4 +24,10 @@ class SlipFieldTest {
             assertEquals(List.of(), BoardView.picks(value), value);
         }
     }
+
+    @Test
+    void readsNothingFromATooLongField() {
+        String tooLong = String.join(",", java.util.Collections.nCopies(40, "0-1:HOME:200"));
+        assertEquals(List.of(), BoardView.picks(tooLong));
+    }
 }

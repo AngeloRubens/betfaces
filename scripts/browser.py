@@ -69,9 +69,14 @@ def offline():
     WebDriverWait(driver, 10).until(lambda d: "non aggiornate" in text("#notice"))
     assert js("return document.getElementById('play').classList.contains('blocked')"), "offline and playable"
     assert js("return quotavivaReady()") is False, "offline and submittable"
+    sockets = js("return window.sockets")
+    WebDriverWait(driver, 15).until(lambda d: js("return window.sockets") > sockets)  # it was silent, not closed
     js("window.mute = false")
     WebDriverWait(driver, 5).until(lambda d: live())
     assert "non aggiornate" not in js("return document.getElementById('noticeText').textContent")
+    js("window.lastSocket.onclose()")
+    assert js("return quotavivaReady()") is False, "a closed connection still looks live"
+    WebDriverWait(driver, 20).until(lambda d: live())
 
 
 def accumulator():
@@ -94,14 +99,20 @@ def accumulator():
     js("document.querySelector('button[data-stake=\\'10\\']').click()")
     expected = "Vincita potenziale: %d gettoni" % min(cents[0] * cents[1] * 10 // 10000, 100000)
     assert text("#win") == expected, (text("#win"), expected)
-    bets = js(BETS)
-    js("document.getElementById('play').click()")
-    try:
-        WebDriverWait(driver, 5).until(lambda d: js(BETS) == bets + 1)
-    except Exception:
-        print("bets before", bets, "now", js(BETS), "legs", value("legs"), "notice", text("#notice"),
-              "messages", text("[id=messages]"), "console", driver.get_log("browser"))
-        raise
+    js("document.querySelectorAll('.price.picked').forEach(b => { b.dataset.odds = 10000; });")
+    js("document.querySelector('button[data-stake=\\'50\\']').click()")
+    assert text("#win") == "Vincita potenziale: 100000 gettoni (il massimo)", text("#win")
+    for _ in range(10):  # the prices are those of the last load: a market may have moved or closed since
+        reload()
+        clear()
+        js(buttons + "open[0][0].click(); open[1][0].click();")
+        bets = js(BETS)
+        js("document.getElementById('play').click()")
+        time.sleep(1.5)
+        if js(BETS) == bets + 1:
+            break
+    else:
+        raise AssertionError("no accumulator was placed: %r" % text("[id=messages]"))
     newest = js("return document.querySelector('.bets li')")
     assert len(newest.find_elements(By.CSS_SELECTOR, ".leg")) == 2 and "multipla a" in newest.text, newest.text
     WebDriverWait(driver, 5).until(lambda d: value("legs") == "")
@@ -112,12 +123,31 @@ def accumulator():
     clear()
 
 
+def lost_answer():
+    """The bet is placed but its answer never reaches the slip: the wallet must empty it."""
+    for _ in range(10):
+        reload()
+        clear()
+        js("window.quotavivaClear = function () {}")
+        bets = js(BETS)
+        js("document.querySelector('#board tbody button.price:not([disabled])').click()")
+        js("document.getElementById('play').click()")
+        time.sleep(1.5)
+        if js(BETS) == bets + 1:
+            break
+    else:
+        raise AssertionError("no bet to lose the answer of: %r" % text("[id=messages]"))
+    WebDriverWait(driver, 5).until(lambda d: value("legs") == "")
+
+
 def slip_features():
     """What the slip does on its own, with the live push stopped so that the test sets the prices."""
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
                            {"source": """
         window.WebSocket = function () {
-            const socket = {};
+            const socket = {close() {}};
+            window.sockets = (window.sockets || 0) + 1;
+            window.lastSocket = socket;
             setInterval(function () {
                 if (!window.mute && socket.onmessage) { socket.onmessage({data: '[]'}); }
             }, 500);
@@ -211,6 +241,7 @@ def slip_features():
     assert value("key") == "", "a second click did not take the price off"
     offline()
     accumulator()
+    lost_answer()
 
 
 def blocked_storage():

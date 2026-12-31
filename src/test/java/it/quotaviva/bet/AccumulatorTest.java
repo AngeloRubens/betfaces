@@ -17,6 +17,7 @@ import java.util.UUID;
 import it.quotaviva.feed.Match;
 import it.quotaviva.feed.OddsFeed;
 import it.quotaviva.feed.Selection;
+import it.quotaviva.feed.SimulatedFeed;
 
 import org.junit.jupiter.api.Test;
 
@@ -135,6 +136,33 @@ class AccumulatorTest {
         assertEquals(BettingService.Result.INVALID, place(picks(200, 200, 200, 200, 200, 200, 200, 200, 200), 10));
         assertEquals(BettingService.Result.INVALID, place(List.of(), 10));
         assertEquals(BettingService.Result.PLACED, place(picks(200, 200, 200, 200, 200, 200, 200, 200), 10));
+    }
+
+    @Test
+    void oneMatchWrittenInAnotherWayIsStillOneMatch() {
+        SimulatedFeed real = new SimulatedFeed(2026, 20);
+        BettingService betting = new BettingService(real, store, clock);
+        Match match = real.matches(now).stream().filter(m -> m.odds().containsKey(Selection.HOME)).findFirst().orElseThrow();
+        int price = match.odds().get(Selection.HOME);
+        String[] id = match.id().split("-");
+        for (String other : List.of(id[0] + "-0" + id[1], id[0] + "-+" + id[1], "0" + match.id())) {
+            assertEquals(BettingService.Result.INVALID, betting.place("u", UUID.randomUUID().toString(),
+                    List.of(new Pick(match.id(), Selection.HOME, price), new Pick(other, Selection.HOME, price)), 10, false), other);
+        }
+        assertEquals(1000, store.balance("u"));
+    }
+
+    @Test
+    void theStakeMultipliesTheExactProductNotTheRoundedOdds() {
+        assertEquals(BettingService.Result.PLACED, place(picks(133, 133, 133), 500));
+        assertEquals(1176, latest().payout()); // 2.352637 * 500, where 2.35 * 500 is 1175
+    }
+
+    @Test
+    void aStalePriceOnTheFirstLegIsNotHiddenByTheLast() {
+        List<Pick> picks = picks(200, 300);
+        prices.put("m0", 210);
+        assertEquals(BettingService.Result.ODDS_CHANGED, place(picks, 10));
     }
 
     @Test

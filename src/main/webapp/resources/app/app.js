@@ -30,7 +30,11 @@
     // The server pushes every second: past this, the prices on the page cannot be trusted.
     var STALE_AFTER = 5000;
     var lastPush = 0;
-    var sent = {}; // what each key was sent with
+    var SENT = "quotaviva.sent";
+    // What each key was sent with: kept like the slip, for the answer that never arrives.
+    var sent = stored(function () {
+        return JSON.parse(sessionStorage.getItem(SENT));
+    }) || {};
     var full = false;
 
     /** Runs a storage access; the browser may refuse them all, and the board must work without. */
@@ -304,16 +308,42 @@
         render();
         if (slip) {
             sent[slip.key] = slip.picks.map(outcome);
+            saveSent();
         }
         return !review().blocked;
     };
 
+    function saveSent() {
+        Object.keys(sent).slice(0, -10).forEach(function (key) {
+            delete sent[key];
+        });
+        stored(function () {
+            sessionStorage.setItem(SENT, JSON.stringify(sent));
+        });
+    }
+
+    /** A bet the wallet shows was placed, whether or not its answer ever came. */
+    function settleSent() {
+        Object.keys(sent).forEach(function (key) {
+            if (document.querySelector('.bets li[data-key="' + CSS.escape(key) + '"]')) {
+                var placed = sent[key];
+                delete sent[key];
+                saveSent();
+                cleared(key, placed);
+            }
+        });
+    }
+
     window.quotavivaClear = function (key) {
+        cleared(key, sent[key] || []);
+    };
+
+    function cleared(key, was) {
         if (!slip) {
             return;
         }
         // What was bet leaves the slip; anything chosen while it was in flight stays.
-        var placed = slip.key === key ? slip.picks.map(outcome) : sent[key] || [];
+        var placed = slip.key === key ? slip.picks.map(outcome) : was;
         var left = slip.picks.filter(function (pick) {
             return placed.indexOf(outcome(pick)) < 0;
         });
@@ -321,7 +351,7 @@
             full = false;
             choose(left);
         }
-    };
+    }
 
     function crest(image, team) {
         var city = team.slice(team.lastIndexOf(" ") + 1);
@@ -358,23 +388,39 @@
     }
 
     var delay = 1000;
+    // A connection can die without a close event: after this long without a message, open another.
+    var SILENT_AFTER = 10000;
+    var current = null;
+    var heard = 0;
 
     function connect() {
         var scheme = location.protocol === "https:" ? "wss://" : "ws://";
         var socket = new WebSocket(scheme + location.host + board.dataset.socket);
+        current = socket;
+        heard = Date.now();
         socket.onmessage = function (event) {
+            if (socket !== current) {
+                return;
+            }
             delay = 1000;
-            lastPush = Date.now();
+            lastPush = heard = Date.now();
             JSON.parse(event.data).forEach(apply);
             render();
         };
         socket.onclose = function () {
-            lastPush = 0;
-            render();
-            // Any node will do, so just try again, more slowly each time.
-            setTimeout(connect, delay + Math.random() * 500);
-            delay = Math.min(delay * 2, 15000);
+            if (socket === current) {
+                reconnect();
+            }
         };
+    }
+
+    function reconnect() {
+        current = null;
+        lastPush = 0;
+        render();
+        // Any node will do, so just try again, more slowly each time.
+        setTimeout(connect, delay + Math.random() * 500);
+        delay = Math.min(delay * 2, 15000);
     }
 
     // Ticked unless the player unticked it: without it almost every slip stops to ask.
@@ -400,6 +446,14 @@
         });
     });
     // Notices a silent connection too: nothing else would call render() then.
-    setInterval(render, 1000);
+    setInterval(function () {
+        settleSent();
+        if (current && Date.now() - heard > SILENT_AFTER) {
+            var dead = current;
+            reconnect();
+            dead.close();
+        }
+        render();
+    }, 1000);
     connect();
 }());
