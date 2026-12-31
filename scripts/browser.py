@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Plays the page in a real Chrome: what an HTTP client cannot see, the page's own scripts."""
 import re
+import socket
 import time
 
 from selenium import webdriver
@@ -342,6 +343,30 @@ def wallet_without_the_poll():
     WebDriverWait(driver, 15).until(lambda d: "Saldo:" in text("[id='account:wallet']"))
 
 
+def hanging_crests():
+    """The host of the crests may accept connections and never answer: the slip must come back all the same."""
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        slow = webdriver.ChromeOptions()
+        slow.page_load_strategy = "none"  # the load event never comes
+        for argument in ("--headless=new", "--no-sandbox", "--window-size=1400,1000",
+                         "--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:%d" % silent.getsockname()[1]):
+            slow.add_argument(argument)
+        other = webdriver.Chrome(options=slow)
+        try:
+            other.get("http://localhost:8080/")
+            legs = "const legs = document.getElementById('legs'); return legs && !window.old ? legs.value : ''"
+            WebDriverWait(other, 15).until(lambda d: d.execute_script(
+                "const b = document.getElementById('board'); return b && b.dataset.live === 'true'"))
+            other.execute_script("document.querySelector('#board tbody button.price:not([disabled])').click()")
+            assert other.execute_script(legs), "nothing was chosen"
+            other.execute_script("window.old = true")
+            other.refresh()
+            WebDriverWait(other, 10).until(lambda d: d.execute_script(legs), "the slip waits for the crests")
+            assert other.execute_script("return document.readyState") != "complete", "the crests did not hang"
+        finally:
+            other.quit()
+
+
 def play(stake):
     """Chooses a price, bets the stake and waits for the wallet to show it."""
     for _ in range(15):
@@ -422,6 +447,7 @@ try:
     wallet_without_the_poll()
     driver.switch_to.new_window("tab")
     first_visit()
+    hanging_crests()
     print("browser checks passed")
 finally:
     driver.quit()
