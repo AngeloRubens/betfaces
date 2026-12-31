@@ -45,7 +45,7 @@ class StalledSendTest {
         feed.set(b, new SimulatedFeed(1, 2));
         Method tick = OddsBroadcaster.class.getDeclaredMethod("tick");
         tick.setAccessible(true);
-        b.add(session, it.betfaces.feed.Sport.FOOTBALL);
+        b.add(session);
         tick.invoke(b);
         tick.invoke(b);
         assertEquals(1, closed.getCount(), "closed too early");

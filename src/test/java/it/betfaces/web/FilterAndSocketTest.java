@@ -168,8 +168,8 @@ class FilterAndSocketTest {
             }
             return name.equals("hashCode") ? 1 : null;
         });
-        new OddsBroadcaster().add(session, it.betfaces.feed.Sport.FOOTBALL);
-        assertEquals(List.of("setMaxTextMessageBufferSize 128", "setMaxBinaryMessageBufferSize 128",
+        new OddsBroadcaster().add(session);
+        assertEquals(List.of("setMaxTextMessageBufferSize 512", "setMaxBinaryMessageBufferSize 512",
                 "setSendTimeout 5000"), limits);
     }
 
@@ -195,7 +195,7 @@ class FilterAndSocketTest {
         Field f = OddsBroadcaster.class.getDeclaredField("feed");
         f.setAccessible(true);
         f.set(b, new SimulatedFeed(1, 2));
-        b.add(session, it.betfaces.feed.Sport.FOOTBALL);
+        b.add(session);
         Method tick = OddsBroadcaster.class.getDeclaredMethod("tick");
         tick.setAccessible(true);
         tick.invoke(b);

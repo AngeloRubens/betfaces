@@ -88,47 +88,113 @@ def slip(page, offer=None):
     return fields
 
 
-def websocket_messages(node, sport, count):
-    """Opens the channel of a sport with no cookie and returns the first messages pushed."""
-    with socket.create_connection(node, timeout=15) as sock:
+class Channel:
+    """The odds socket, as a client with no cookie would use it."""
+
+    def __init__(self, node):
+        self.socket = socket.create_connection(node, timeout=15)
         key = base64.b64encode(os.urandom(16)).decode()
-        sock.sendall(("GET %sws/odds/%s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                      "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (PATH, sport, *node, key)).encode())
-        stream = sock.makefile("rb")
-        status = stream.readline()
+        self.socket.sendall(("GET %sws/odds HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                             "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (PATH, *node, key)).encode())
+        self.stream = self.socket.makefile("rb")
+        status = self.stream.readline()
         assert b"101" in status, status
-        while stream.readline() not in (b"\r\n", b""):
+        while self.stream.readline() not in (b"\r\n", b""):
             pass
-        messages = []
-        while len(messages) < count:
-            first = stream.read(2)
-            if first[0] & 0x0F != 1:
-                break  # closed
+
+    def send(self, payload, opcode=1):
+        data = payload.encode() if isinstance(payload, str) else payload
+        length = bytes([0x80 | len(data)]) if len(data) < 126 else bytes([0x80 | 126]) + len(data).to_bytes(2, "big")
+        mask = os.urandom(4)
+        self.socket.sendall(bytes([0x80 | opcode]) + length + mask
+                            + bytes(byte ^ mask[i % 4] for i, byte in enumerate(data)))
+
+    def subscribe(self, slots):
+        self.send(json.dumps({"slots": list(slots)}, separators=(",", ":")))
+
+    def receive(self):
+        """The next message, or None once the server has closed."""
+        try:
+            first = self.stream.read(2)
+            if len(first) < 2 or first[0] & 0x0F != 1:
+                return None
             length = first[1] & 0x7F
             if length == 126:
-                length = int.from_bytes(stream.read(2), "big")
+                length = int.from_bytes(self.stream.read(2), "big")
             elif length == 127:
-                length = int.from_bytes(stream.read(8), "big")
-            messages.append(json.loads(stream.read(length)))
-        return messages
+                length = int.from_bytes(self.stream.read(8), "big")
+            return json.loads(self.stream.read(length))
+        except ConnectionError:
+            return None
+
+    def until(self, wanted, most=15):
+        for _ in range(most):
+            message = self.receive()
+            assert message is not None, "closed"
+            if wanted(message):
+                return message
+        raise AssertionError("the message did not come")
+
+    def close(self):
+        self.socket.close()
+
+
+def slots_of(message):
+    return {m["slot"] for m in message["matches"]}
+
+
+def whole(message, slot):
+    return any(m["slot"] == slot and "home" in m for m in message["matches"])
 
 
 def channel_checks():
-    """One channel per sport: everything first, then only changes, and everything again within ten ticks."""
-    for sport, size in SPORTS.items():
-        for _ in range(3):  # a match may end between the two
-            boards = [websocket_messages(node, sport, 1)[0] for node in (A, B)]
-            assert all(b["full"] and len(b["matches"]) == size for b in boards), (sport, boards)
-            ids = [[m["id"] for m in b["matches"]] for b in boards]
-            if ids[0] == ids[1]:
-                break
-        assert ids[0] == ids[1], "the nodes disagree: %s" % ids
-        assert {m["sport"] for m in boards[0]["matches"]} == {sport}
-    messages = websocket_messages(A, "football", 12)
-    assert messages[0]["full"] and not messages[1]["full"], [m["full"] for m in messages]
+    """Only the matches asked for: whole at first, then what moves, and whole again now and then."""
+    everything = range(sum(SPORTS.values()))
+    for _ in range(3):  # a match may end between the two
+        boards = []
+        for node in (A, B):
+            channel = Channel(node)
+            channel.subscribe(everything)
+            boards.append(channel.until(lambda m: m["matches"])["matches"])
+            channel.close()
+        ids = [sorted(m["id"] for m in board) for board in boards]
+        if ids[0] == ids[1]:
+            break
+    assert ids[0] == ids[1] and len(ids[0]) == len(everything), "the nodes disagree: %s" % ids
+
+    channel = Channel(A)
+    channel.subscribe([0, 1, 12])
+    first = channel.until(lambda m: m["matches"])
+    assert slots_of(first) == {0, 1, 12} and all(whole(first, slot) for slot in (0, 1, 12)), first
+    messages = [first] + [channel.receive() for _ in range(12)]
+    assert [m["seq"] for m in messages] == list(range(first["seq"], first["seq"] + len(messages))), "a hole"
+    assert all(slots_of(m) <= {0, 1, 12} for m in messages), "a match nobody asked for"
     assert any(m["full"] for m in messages[1:]), "no periodic snapshot"
-    assert any(0 < len(m["matches"]) < SPORTS["football"] for m in messages if not m["full"]), "no partial message"
-    assert websocket_messages(A, "curling", 1) == [], "a channel that does not exist answers"
+    moved = [match for m in messages if not m["full"] for match in m["matches"] if "home" not in match]
+    assert moved and all("labels" not in match for match in moved), "names are sent again: %s" % moved[:2]
+    channel.subscribe([0, 20])
+    added = channel.until(lambda m: whole(m, 20))
+    later = [channel.receive() for _ in range(3)]
+    assert all(slots_of(m) <= {0, 20} for m in later), "dropped matches still arrive: %s" % added
+    channel.send("resync")
+    again = channel.until(lambda m: m["full"], 3)
+    assert slots_of(again) == {0, 20}, again
+    channel.close()
+
+    bad = [("hello", 1), ('{"slots":[999]}', 1), ('{"slots":[0,0]}', 1), ("x" * 600, 1), (b"\x00\x01", 2)]
+    for payload, opcode in bad:
+        channel = Channel(A)
+        channel.send(payload, opcode)
+        assert any(channel.receive() is None for _ in range(5)), "still open after %r" % payload[:20]
+        channel.close()
+    channel = Channel(A)
+    try:
+        for i in range(60):
+            channel.subscribe([i % 2])
+    except ConnectionError:
+        pass  # closed while still sending
+    assert any(channel.receive() is None for _ in range(5)), "no limit on how often a client changes its mind"
+    channel.close()
 
 
 def wallet(node, cookie, page):

@@ -1,12 +1,17 @@
 package it.betfaces.app;
 
 import java.io.Serializable;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import it.betfaces.bet.Bet;
 
 /** Balance in play tokens and bets, newest first. */
-public record Wallet(long balance, List<Bet> bets) implements Serializable {
+/**
+ * {@code nextChange} says, by key, when an accepted bet can next change: there is no use asking before.
+ */
+public record Wallet(long balance, List<Bet> bets, Map<String, Instant> nextChange) implements Serializable {
 
     public Wallet {
         bets = List.copyOf(bets);

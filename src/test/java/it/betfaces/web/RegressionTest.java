@@ -233,8 +233,8 @@ class RegressionTest {
         for (int i = 0; i < 50; i++) {
             Fake bad = new Fake(true), ok = new Fake(false);
             good.add(ok);
-            b.add(bad.session, it.betfaces.feed.Sport.FOOTBALL);
-            b.add(ok.session, it.betfaces.feed.Sport.FOOTBALL);
+            b.add(bad.session);
+            b.add(ok.session);
         }
         tick(b);
         assertEquals(50, good.stream().filter(g -> g.sent == 1).count());
@@ -244,7 +244,7 @@ class RegressionTest {
     void aClientWhoseSendFailedOnceIsServedAgain() throws Exception {
         OddsBroadcaster b = broadcaster();
         Fake f = new Fake(true);
-        b.add(f.session, it.betfaces.feed.Sport.FOOTBALL);
+        b.add(f.session);
         tick(b);
         f.fail = false;
         tick(b);
@@ -259,7 +259,7 @@ class RegressionTest {
         f.setAccessible(true);
         f.set(socket, b);
         Fake client = new Fake(false);
-        socket.open(client.session, "football");
+        socket.open(client.session);
         socket.error(client.session, new RuntimeException("x"));
         tick(b);
         assertTrue(client.sent == 1 || client.closed == 1, "still open but never served again");
@@ -270,7 +270,7 @@ class RegressionTest {
         OddsBroadcaster b = broadcaster();
         Fake slow = new Fake(false);
         slow.stalled = true;
-        b.add(slow.session, it.betfaces.feed.Sport.FOOTBALL);
+        b.add(slow.session);
         tick(b);
         tick(b);
         assertEquals(1, slow.sent);

@@ -1,7 +1,8 @@
 package it.betfaces.web;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.RequestScoped;
@@ -48,9 +49,10 @@ public class WalletView {
         return wallet == null ? "" : Texts.get("wallet.title", wallet.balance());
     }
 
-    /** The matches of a bet, for the script to watch on the live board. */
-    public String matches(Bet bet) {
-        return bet.legs().stream().map(Leg::matchId).collect(Collectors.joining(" "));
+    /** For the script: in how many milliseconds an accepted bet can next change; empty otherwise. */
+    public String due(Bet bet) {
+        Instant at = wallet.nextChange().get(bet.key());
+        return at == null ? "" : String.valueOf(Math.max(0, Duration.between(Instant.now(), at).toMillis()));
     }
 
     public String leg(Leg leg) {

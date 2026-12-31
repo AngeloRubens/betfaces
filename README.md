@@ -38,20 +38,29 @@ tutte vincono, fino a 100.000 gettoni. Se una quota si muove, un mercato si sosp
 finisce o le quote smettono di arrivare per 5 secondi, "Gioca" si blocca e la schedina lo dice. Le
 quote migliori vengono accettate in automatico, se non si toglie la spunta. C'è la vincita potenziale
 e ci sono le puntate rapide. Chi non riceve gli aggiornamenti (WebSocket bloccato dalla rete, o
-nodo con già 15.000 connessioni) vede le quote ma non può giocare.
+nodo con già 5.000 collegati) vede le quote ma non può giocare.
 
 ## Traffico
 
-Il WebSocket ha un canale per sport (`/ws/odds/football`, `tennis`, `basketball`): la pagina apre quelli
-che mostra, più quelli delle partite in schedina e delle giocate aperte. Ogni secondo arriva solo ciò che
-è cambiato (un messaggio vuoto se nulla è cambiato); il canale intero alla connessione, ogni 10 secondi e
-a chi ha saltato un invio. La schedina resta bloccata finché ogni canale che le serve non ha mandato il
-suo tabellone.
+La pagina ha un solo WebSocket (`/ws/odds`) e dice al server quali partite vuole: le righe visibili
+(o quasi), mentre la scheda è in primo piano, e quelle in schedina. Il messaggio è
+`{"slots":[0,1,7]}`, dove lo slot è il posto sul tabellone: la partita che lo occupa dopo arriva da
+sé. Ogni secondo arrivano, delle partite chieste, solo i campi cambiati (un messaggio vuoto se nulla è
+cambiato); nomi ed etichette viaggiano solo con la partita intera: appena chiesta, quando un'altra prende
+il suo posto, ogni 10 secondi e a chi ha saltato un invio. A un client lento non si accoda nulla: riceve
+l'ultimo stato al primo invio possibile. I messaggi sono numerati per connessione: se ne manca uno la
+pagina blocca le quote e manda `resync`. Con la scheda nascosta la connessione viene chiusa, e al
+ritorno riaperta; se cade si riprova con attese esponenziali e casuali. Nessuno dei tre runtime negozia
+`permessage-deflate` per questo endpoint. Una riga appena comparsa non offre
+quote finché la sua partita non è arrivata, e la schedina resta bloccata allo stesso modo. Il server
+tiene l'elenco solo sulla connessione e chiude chi manda messaggi non validi, troppo lunghi, partite
+sconosciute o più di 6 cambi al secondo (20 di fila).
 
-Il saldo non viene chiesto a intervalli. Una richiesta parte quando serve: poco dopo una giocata (poi con
-attese crescenti, se è ancora in attesa), quando il tabellone mostra finita o sostituita una partita con
-una giocata aperta, dopo una riconnessione, al ritorno sulla scheda e, solo con giocate aperte, una al
-minuto per sicurezza. Con la scheda nascosta non parte nulla.
+Il saldo non viene chiesto a intervalli, e le partite delle giocate aperte non vengono seguite. Il
+portafoglio dice quando una giocata accettata può cambiare: la fine della prima partita ancora in corso
+(per il tennis, che non ha una durata fissa, il primo momento in cui può finire, calcolabile dal
+punteggio e senza rivelare come andrà). La pagina chiede allora, con un piccolo ritardo casuale; poco
+dopo una giocata; al ritorno sulla scheda. Con la scheda nascosta non parte nulla.
 
 ## Runtime
 

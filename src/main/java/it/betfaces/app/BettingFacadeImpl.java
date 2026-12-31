@@ -2,7 +2,9 @@ package it.betfaces.app;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -42,7 +44,9 @@ public class BettingFacadeImpl implements BettingFacade {
     public Wallet wallet(String player) {
         // The bets first: looking at them settles the finished ones into the balance.
         var bets = betting.bets(player);
-        return new Wallet(betting.balance(player), bets);
+        Map<String, Instant> next = new HashMap<>();
+        bets.forEach(bet -> betting.nextChange(bet).ifPresent(at -> next.put(bet.key(), at)));
+        return new Wallet(betting.balance(player), bets, next);
     }
 
     @Override

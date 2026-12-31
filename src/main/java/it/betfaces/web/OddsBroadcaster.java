@@ -3,7 +3,7 @@ package it.betfaces.web;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,27 +25,28 @@ import jakarta.websocket.Session;
 
 import it.betfaces.feed.Match;
 import it.betfaces.feed.OddsFeed;
-import it.betfaces.feed.Sport;
 
 /**
- * Tells this node's clients once a second what changed in the sport of their channel; every node
- * computes the same board. The whole sport is sent to a new client, to one that missed a tick, and to
- * everybody every {@value #FULL_EVERY} ticks. A tick with no change still sends an empty message: it is
- * what tells the page that its prices are current.
+ * Tells this node's clients once a second what moved among the matches each asked for; every node
+ * computes the same matches. A match goes whole when it is first asked for and when another takes its
+ * slot; otherwise only the members that changed. A client gets all of its matches when it asks, when it
+ * has missed a tick and every {@value #FULL_EVERY} ticks. Nothing is queued for a slow client: it gets
+ * the latest state with its next send. Messages are numbered for each connection, and a tick with
+ * nothing to say still sends an empty one: it is what tells the page that its prices are current.
  */
 @ApplicationScoped
 public class OddsBroadcaster {
 
-    /** Connections: a page holds one for each sport it follows. */
-    static final int MAX_CLIENTS = 15_000;
+    static final int MAX_CLIENTS = 5_000;
     static final int FULL_EVERY = 10;
 
-    private final Map<Session, Sport> clients = new ConcurrentHashMap<>();
-    /** Clients that need the whole sport: new, or having missed a change. */
+    private final Map<Session, Subscription> clients = new ConcurrentHashMap<>();
+    /** Clients that need all of their matches again, having missed a change. */
     private final Set<Session> behind = ConcurrentHashMap.newKeySet();
     /** Each match as last computed, by slot: what a change is measured against. Used by the tick only. */
-    private final Map<Integer, String> previous = new HashMap<>();
+    private final Map<Integer, BoardJson.Written> previous = new HashMap<>();
     private long ticks;
+    private volatile int slots;
     /** Sessions with a send under way, and when it started. */
     private final Map<Session, Long> busy = new ConcurrentHashMap<>();
     static final long STALLED_NANOS = TimeUnit.SECONDS.toNanos(10);
@@ -71,18 +72,36 @@ public class OddsBroadcaster {
         }
     }
 
-    void add(Session session, Sport sport) {
+    void add(Session session) {
         if (clients.size() >= MAX_CLIENTS) {
             close(session, "Too many clients");
             return;
         }
-        // Nothing is expected from clients, and one that stops reading must not keep its slot here.
-        // GlassFish and Quarkus may still leave its TCP connection open: a proxy has to time that out.
-        session.setMaxTextMessageBufferSize(128);
-        session.setMaxBinaryMessageBufferSize(128);
+        // A client only ever sends its short list of matches, and one that stops reading must not keep its
+        // slot here. GlassFish and Quarkus may still leave its TCP connection open: a proxy has to time that out.
+        session.setMaxTextMessageBufferSize(Subscription.MAX_MESSAGE);
+        session.setMaxBinaryMessageBufferSize(Subscription.MAX_MESSAGE);
         session.getAsyncRemote().setSendTimeout(5_000);
-        behind.add(session); // before it is visible to the tick
-        clients.put(session, sport);
+        clients.put(session, new Subscription(System.nanoTime()));
+    }
+
+    void subscribe(Session session, String message) {
+        Subscription subscription = clients.get(session);
+        if (subscription == null) {
+            return;
+        }
+        if (slots == 0) {
+            slots = feed.matches(Instant.now()).size();
+        }
+        String refusal = subscription.accept(message, slots, System.nanoTime());
+        if (refusal != null) {
+            refuse(session, refusal);
+        }
+    }
+
+    void refuse(Session session, String reason) {
+        remove(session);
+        close(session, CloseReason.CloseCodes.VIOLATED_POLICY, reason);
     }
 
     void remove(Session session) {
@@ -96,24 +115,21 @@ public class OddsBroadcaster {
             if (clients.isEmpty()) {
                 return;
             }
-            // Each message is written once a tick, whatever the number of clients.
-            Map<Sport, List<String>> all = new EnumMap<>(Sport.class);
-            Map<Sport, List<String>> changed = new EnumMap<>(Sport.class);
+            // Each match is written once a tick; a client's message is put together from those pieces.
+            Map<Integer, String> whole = new HashMap<>();
+            Map<Integer, String> moved = new HashMap<>();
+            BitSet changed = new BitSet();
             for (Match match : feed.matches(Instant.now())) {
-                String json = BoardJson.one(match);
-                all.computeIfAbsent(match.sport(), sport -> new ArrayList<>()).add(json);
-                if (!json.equals(previous.put(match.slot(), json))) {
-                    changed.computeIfAbsent(match.sport(), sport -> new ArrayList<>()).add(json);
+                BoardJson.Written written = BoardJson.write(match);
+                whole.put(match.slot(), written.whole());
+                String news = written.since(previous.put(match.slot(), written));
+                if (news != null) {
+                    moved.put(match.slot(), news);
+                    changed.set(match.slot());
                 }
             }
-            Map<Sport, String> full = new EnumMap<>(Sport.class);
-            Map<Sport, String> delta = new EnumMap<>(Sport.class);
-            for (Sport sport : Sport.values()) {
-                full.put(sport, BoardJson.message(true, all.getOrDefault(sport, List.of())));
-                delta.put(sport, BoardJson.message(false, changed.getOrDefault(sport, List.of())));
-            }
             boolean everybody = ++ticks % FULL_EVERY == 0;
-            clients.forEach((session, sport) -> {
+            clients.forEach((session, subscription) -> {
                 // A slow client skips a tick instead of queueing messages without limit.
                 Long since = session.isOpen() ? busy.putIfAbsent(session, System.nanoTime()) : Long.valueOf(System.nanoTime());
                 if (since != null) {
@@ -124,10 +140,14 @@ public class OddsBroadcaster {
                     }
                     return;
                 }
-                boolean whole = behind.remove(session) || everybody;
+                boolean all = behind.remove(session) || everybody;
                 try {
-                    session.getAsyncRemote().sendText((whole ? full : delta).get(sport),
-                            result -> sent(session, result.isOK()));
+                    Subscription.Due due = subscription.due(all, changed);
+                    List<String> matches = new ArrayList<>();
+                    due.whole().stream().forEach(slot -> matches.add(whole.get(slot)));
+                    due.moved().stream().forEach(slot -> matches.add(moved.get(slot)));
+                    String message = BoardJson.message(due.seq(), due.full(), matches);
+                    session.getAsyncRemote().sendText(message, result -> sent(session, result.isOK()));
                 }
                 catch (RuntimeException e) {
                     // This client misses a tick; the others must still get theirs.
@@ -153,8 +173,12 @@ public class OddsBroadcaster {
     }
 
     static void close(Session session, String reason) {
+        close(session, CloseReason.CloseCodes.TRY_AGAIN_LATER, reason);
+    }
+
+    private static void close(Session session, CloseReason.CloseCode code, String reason) {
         try {
-            session.close(new CloseReason(CloseReason.CloseCodes.TRY_AGAIN_LATER, reason));
+            session.close(new CloseReason(code, reason));
         }
         catch (IOException e) {
             Logger.getLogger(OddsBroadcaster.class.getName()).log(Level.FINE, "Close failed", e);

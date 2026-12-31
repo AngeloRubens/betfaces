@@ -4,6 +4,7 @@ import java.util.List;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
+import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
 import it.betfaces.app.Texts;
@@ -21,13 +22,42 @@ final class BoardJson {
         return array.build().toString();
     }
 
-    static String one(Match match) {
-        return object(match).build().toString();
+    /** What a match can change while it is played. Anything else is sent only with a whole match. */
+    private static final List<String> MOVING = List.of("clock", "detail", "score", "finished", "suspended", "odds");
+
+    /** A match as last computed: its members, to tell what moved, and the whole of it written out. */
+    record Written(JsonObject members, String whole) {
+
+        /**
+         * What a client that holds {@code before} needs: nothing (null), the members that moved, or the
+         * whole match if another one has taken the slot.
+         */
+        String since(Written before) {
+            if (before == null || !before.members.get("id").equals(members.get("id"))) {
+                return whole;
+            }
+            JsonObjectBuilder moved = Json.createObjectBuilder()
+                    .add("slot", members.get("slot"))
+                    .add("id", members.get("id"));
+            boolean any = false;
+            for (String name : MOVING) {
+                if (!members.get(name).equals(before.members.get(name))) {
+                    moved.add(name, members.get(name));
+                    any = true;
+                }
+            }
+            return any ? moved.build().toString() : null;
+        }
     }
 
-    /** A message of a channel around matches already written; {@code full} when it holds them all. */
-    static String message(boolean full, List<String> matches) {
-        return "{\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]}";
+    static Written write(Match match) {
+        JsonObject members = object(match).build();
+        return new Written(members, members.toString());
+    }
+
+    /** A message around matches already written; {@code full} when it holds all a client asked for. */
+    static String message(long seq, boolean full, List<String> matches) {
+        return "{\"seq\":" + seq + ",\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]}";
     }
 
     private static JsonObjectBuilder object(Match match) {

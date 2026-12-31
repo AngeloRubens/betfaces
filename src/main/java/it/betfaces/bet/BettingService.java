@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import it.betfaces.feed.Match;
@@ -105,6 +107,16 @@ public final class BettingService {
 
     public long balance(String user) {
         return store.balance(user);
+    }
+
+    /** The earliest an accepted bet can be settled further: when one of its matches can first end. */
+    public Optional<Instant> nextChange(Bet bet) {
+        if (bet.status() != Bet.Status.ACCEPTED) {
+            return Optional.empty();
+        }
+        Instant now = clock.instant();
+        return bet.legs().stream().map(leg -> feed.earliestEnd(leg.matchId(), now)).flatMap(Optional::stream)
+                .min(Comparator.naturalOrder());
     }
 
     /** The user's bets after bringing each one up to date. */

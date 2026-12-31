@@ -67,6 +67,19 @@ final class Tennis {
                 Sport.TENNIS, 0, finished ? "" : homeGames + "-" + awayGames);
     }
 
+    /** The fewest games after which an unfinished match can be over. */
+    static int gamesLeft(Match match) {
+        String[] games = match.detail().split("-");
+        int home = Integer.parseInt(games[0]);
+        int away = Integer.parseInt(games[1]);
+        return Math.min(gamesToWin(match.homeGoals(), home, away), gamesToWin(match.awayGoals(), away, home));
+    }
+
+    private static int gamesToWin(int sets, int mine, int theirs) {
+        int thisSet = (theirs <= 4 ? 6 : 7) - mine;
+        return thisSet + (1 - sets) * 6;
+    }
+
     /** Six games with two more than the other side, or the seventh. */
     private static boolean isSet(int mine, int theirs) {
         return mine == 7 || mine == 6 && mine - theirs >= 2;

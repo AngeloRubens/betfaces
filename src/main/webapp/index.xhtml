@@ -147,7 +147,7 @@
                             <span class="balance" data-title="#{wallet.title}" hidden="hidden"></span>
                             <ul class="bets">
                                 <ui:repeat id="bets" value="#{wallet.bets}" var="b">
-                                    <li data-key="#{b.key}" data-status="#{b.status}" data-matches="#{wallet.matches(b)}">
+                                    <li data-key="#{b.key}" data-status="#{b.status}" data-due="#{wallet.due(b)}">
                                         <ui:repeat id="legs" value="#{b.legs}" var="l">
                                             <span class="leg">#{wallet.leg(l)}</span>
                                         </ui:repeat>
