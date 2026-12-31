@@ -246,6 +246,7 @@ def missed_finish():
 
 def quiet():
     """No request is made while there is nothing to wait for, nor while the tab is hidden."""
+    driver.get("http://localhost:8080/")
     driver.delete_all_cookies()
     reload()
     clear()
