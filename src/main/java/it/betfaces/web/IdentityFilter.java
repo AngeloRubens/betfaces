@@ -77,9 +77,9 @@ public class IdentityFilter extends HttpFilter {
             String token = services.identity().newToken();
             // Behind a TLS proxy the request itself is plain HTTP.
             boolean secure = request.isSecure() || "https".equals(request.getHeader("X-Forwarded-Proto"));
-            String path = request.getContextPath().isEmpty() ? "/" : request.getContextPath();
+            String cookiePath = request.getContextPath().isEmpty() ? "/" : request.getContextPath();
             // Written as a header: Quarkus drops the SameSite attribute of a Cookie.
-            response.addHeader("Set-Cookie", COOKIE + "=" + token + "; Path=" + path + "; Max-Age=" + MAX_AGE
+            response.addHeader("Set-Cookie", COOKIE + "=" + token + "; Path=" + cookiePath + "; Max-Age=" + MAX_AGE
                     + "; HttpOnly; SameSite=Lax" + (secure ? "; Secure" : ""));
             user = services.identity().verify(token);
         }
