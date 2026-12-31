@@ -48,6 +48,8 @@ def slip_features():
     driver.refresh()
     WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
     clear()
+    assert js("return document.getElementById('higher').checked"), "better prices are not taken by default"
+    js("document.getElementById('higher').click()")  # first, what the slip does when it has to ask
     button = "document.querySelector('#board tbody button.price:not([disabled])')"
     js(button + ".click()")
     assert js("return " + button + ".classList.contains('picked')"), "the chosen price is not marked"
@@ -92,6 +94,11 @@ def slip_features():
     assert value("key") == before[0], "the slip was lost on reload"
     assert js("return document.getElementById('higher').checked"), "the preference was lost on reload"
     WebDriverWait(driver, 5).until(lambda d: value("stake_input") == "50")  # the stake comes back too
+    js("document.getElementById('higher').click()")
+    driver.refresh()
+    WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete")
+    assert not js("return document.getElementById('higher').checked"), "unticking was lost on reload"
+    js("document.getElementById('higher').click()")
     # With the box ticked the server itself takes the higher price: here the page shows one that is too low.
     clear()
     bets = js(BETS)

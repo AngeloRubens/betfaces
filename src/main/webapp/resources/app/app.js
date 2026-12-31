@@ -224,9 +224,10 @@
         };
     }
 
+    // Ticked unless the player unticked it: without it almost every slip stops to ask.
     field("higher").checked = stored(function () {
         return localStorage.getItem("quotaviva.higher");
-    }) === "true";
+    }) !== "false";
     field("higher").addEventListener("change", function () {
         var checked = String(this.checked);
         stored(function () {
