@@ -74,6 +74,11 @@ public final class BettingService {
             changed |= current != pick.odds() && !(takeHigher && current > pick.odds());
             legs.add(new Leg(match.id(), match.home() + " - " + match.away(), pick.selection(), current));
         }
+        // Never two on the same match: their outcomes are linked. Compared on the feed's own ids,
+        // because the client can write one match in several ways ("0-7", "0-07").
+        if (legs.stream().map(Leg::matchId).distinct().count() != legs.size()) {
+            return Result.INVALID;
+        }
         if (changed) {
             return Result.ODDS_CHANGED;
         }
@@ -87,11 +92,10 @@ public final class BettingService {
         };
     }
 
-    /** At least one pick, not too many, and never two on the same match: their outcomes are linked. */
+    /** At least one pick, and not too many. */
     private static boolean isValid(List<Pick> picks) {
         return picks != null && !picks.isEmpty() && picks.size() <= Bet.MAX_LEGS
-                && picks.stream().allMatch(pick -> pick.matchId() != null && pick.selection() != null)
-                && picks.stream().map(Pick::matchId).distinct().count() == picks.size();
+                && picks.stream().allMatch(pick -> pick.matchId() != null && pick.selection() != null);
     }
 
     private static boolean sameOutcomes(Bet bet, List<Pick> picks) {

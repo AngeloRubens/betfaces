@@ -16,7 +16,8 @@ Con partite diverse diventa una giocata multipla (al massimo 8): paga il prodott
 tutte vincono, fino a 100.000 gettoni. Se una quota si muove, un mercato si sospende, una partita
 finisce o le quote smettono di arrivare per 5 secondi, "Gioca" si blocca e la schedina lo dice. Le
 quote migliori vengono accettate in automatico, se non si toglie la spunta. C'è la vincita potenziale
-e ci sono le puntate rapide.
+e ci sono le puntate rapide. Chi non riceve gli aggiornamenti (WebSocket bloccato dalla rete, o
+nodo con già 5.000 collegati) vede le quote ma non può giocare.
 
 ## Runtime
 
