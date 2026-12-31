@@ -200,7 +200,9 @@ def api_checks():
     assert status == 200 and mine == {"balance": 1000, "bets": []}, (status, mine)
     personal(headers)
     for origin in ("http://evil.example", ""):
-        assert api(B, "wallet", player, method="POST", origin=origin)[0] == 403, "cross-site: %r" % origin
+        status, headers, answer = api(B, "wallet", player, method="POST", origin=origin)
+        assert status == 403 and t("error.page") in answer, "cross-site: %r %s %s" % (origin, status, answer)
+        personal(headers)
         assert api(B, "bets", player, {}, origin=origin)[0] == 403, "cross-site: %r" % origin
     for body in ("nonsense", "[]", {"picks": 1}, "x" * 5000, '{"key":' + "[" * 3000,
                  '{"key": "k", "picks": [], "stake": 1e99999999999}'):
