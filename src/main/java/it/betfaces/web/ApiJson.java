@@ -7,7 +7,6 @@ import java.util.Optional;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
-import jakarta.json.JsonException;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonValue;
@@ -47,9 +46,9 @@ final class ApiJson {
             return Optional.of(new PlaceBet(object.getString("key"), picks,
                     object.getJsonNumber("stake").longValueExact(), object.getBoolean("takeHigher", false)));
         }
-        // Not JSON, a missing member, or one of another type.
-        catch (JsonException | NullPointerException | ClassCastException | ArithmeticException
-                | IllegalStateException e) {
+        // Not JSON, a missing member, one of another type, or what the parser refuses with exceptions of its
+        // own: a number out of any range, a thousand nested arrays. Nothing but the body can fail here.
+        catch (RuntimeException e) {
             return Optional.empty();
         }
     }
@@ -91,9 +90,8 @@ final class ApiJson {
             JsonObject object = reader.readObject();
             return Optional.of(new Claim(Rewards.Kind.valueOf(object.getString("kind")), object.getString("code", "")));
         }
-        // Not JSON, no kind, or one there is not.
-        catch (JsonException | NullPointerException | ClassCastException | IllegalArgumentException
-                | IllegalStateException e) {
+        // As above, or a kind there is not.
+        catch (RuntimeException e) {
             return Optional.empty();
         }
     }

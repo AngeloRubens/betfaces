@@ -84,6 +84,8 @@ completo, insieme a un `BetStore` condiviso.
 | GET | `/api/promotions` | bonus, coupon e premi, con quelli già ritirati; `private, no-store` |
 | POST | `/api/promotions/claim` | `{"kind": "COUPON", "code": "FACES25"}`; `kind`: `WELCOME`, `DAILY`, `COUPON`, `PRIZE` |
 
+Ogni errore è JSON con un `message`, tranne il 403 a una POST di un altro sito.
+
 Le POST richiedono l'header `Origin` dello stesso sito (o `Sec-Fetch-Site: same-origin`). Davanti a un
 CDN tutto ciò che è sotto `/api/`, tranne `/api/board`, va passato senza cache e con il suo cookie.
 

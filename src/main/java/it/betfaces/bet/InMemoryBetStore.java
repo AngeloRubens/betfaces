@@ -27,6 +27,8 @@ public final class InMemoryBetStore implements BetStore {
         long balance = INITIAL_BALANCE;
         final Map<String, Bet> bets = new LinkedHashMap<>();
         final Set<String> claims = new HashSet<>();
+        boolean won;
+        boolean wonAccumulator;
         Instant touched;
     }
 
@@ -122,15 +124,27 @@ public final class InMemoryBetStore implements BetStore {
         accounts.compute(user, (key, existing) -> {
             Account account = existing == null ? new Account() : existing;
             account.touched = clock.instant();
-            if (!account.claims.contains(claim)) {
-                int group = claim.indexOf(':');
-                if (group > 0) {
-                    account.claims.removeIf(old -> old.startsWith(claim.substring(0, group + 1)));
+            String group = claim.substring(0, claim.indexOf(':') + 1);
+            boolean claimed = account.claims.contains(claim) || !group.isEmpty() && account.claims.stream()
+                    .anyMatch(old -> old.startsWith(group) && old.compareTo(claim) > 0);
+            if (!claimed) {
+                if (!group.isEmpty()) {
+                    account.claims.removeIf(old -> old.startsWith(group));
                 }
                 account.claims.add(claim);
                 account.balance += amount;
                 result.set(Grant.GRANTED);
             }
+            return account;
+        });
+        return result.get();
+    }
+
+    @Override
+    public boolean hasWon(String user, boolean accumulator) {
+        AtomicReference<Boolean> result = new AtomicReference<>(false);
+        accounts.computeIfPresent(user, (key, account) -> {
+            result.set(accumulator ? account.wonAccumulator : account.won);
             return account;
         });
         return result.get();
@@ -163,6 +177,10 @@ public final class InMemoryBetStore implements BetStore {
             if (bet != null && bet.status() == expected) {
                 account.bets.put(key, bet.withStatus(next));
                 account.balance += credit;
+                if (next == Bet.Status.WON) {
+                    account.won = true;
+                    account.wonAccumulator |= bet.legs().size() > 1;
+                }
                 result.set(true);
             }
             return account;

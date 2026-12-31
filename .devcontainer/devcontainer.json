@@ -4,7 +4,7 @@
     "features": {
         "ghcr.io/devcontainers/features/java:1": { "version": "none", "installMaven": true }
     },
-    "postCreateCommand": "mvn -B -ntp -DskipTests package && scripts/glassfish.sh setup",
+    "postCreateCommand": "sudo rm -f /etc/apt/sources.list.d/yarn.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends python3 && mvn -B -ntp -DskipTests package && scripts/glassfish.sh setup",
     "postStartCommand": "setsid --wait scripts/glassfish.sh start",
     "forwardPorts": [8080],
     "portsAttributes": {

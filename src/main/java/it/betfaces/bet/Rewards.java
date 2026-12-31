@@ -83,8 +83,8 @@ public final class Rewards {
     }
 
     private boolean earned(String user, String prize) {
-        return betting.bets(user).stream().anyMatch(bet -> bet.status() == Bet.Status.WON
-                && (FIRST_WIN.equals(prize) || bet.legs().size() > 1));
+        betting.bets(user); // settles what has finished
+        return store.hasWon(user, ACCUMULATOR_WIN.equals(prize));
     }
 
     private String claim(Offer offer) {
