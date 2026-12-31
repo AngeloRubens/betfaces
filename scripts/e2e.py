@@ -96,6 +96,9 @@ def main():
     mine = [c for c in cookies if c.startswith("qv_id=")]
     assert mine, "no identity cookie in %r, page starts %r" % (cookies, page[:300])
     cookie = mine[0].split(";")[0]
+    buttons = re.findall(r'<button[^>]*data-selection=[^>]*>', page)
+    closed = [b for b in buttons if "disabled" in b]
+    assert buttons and len(closed) < len(buttons) / 2, "%d of %d prices are disabled" % (len(closed), len(buttons))
     assert "HttpOnly" in mine[0] and "SameSite=Lax" in mine[0], mine[0]
 
     _, again = fetch(B, cookie)
