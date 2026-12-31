@@ -32,8 +32,8 @@
                 <a href="#myBets">#{msg['nav.bets']}</a>
                 <a href="#promos">#{msg['nav.promotions']}</a>
             </nav>
-            <!-- Follows every ajax answer by itself. -->
-            <p:outputPanel id="chip" autoUpdate="true">
+            <!-- Updated together with the wallet. -->
+            <p:outputPanel id="chip">
                 <h:outputText value="#{wallet.title}" styleClass="chip" rendered="#{not wallet.shell}"/>
             </p:outputPanel>
         </header>
@@ -127,7 +127,7 @@
                                            maxValue="#{betSlip.maxStake}" decimalPlaces="0"/>
                             <!-- async: a queued request would read the form later, after another choice. -->
                             <p:commandButton id="place" value="#{msg['slip.play']}" action="#{betSlip.place}" async="true"
-                                             process="@form" update="messages stakeMessage :account:wallet"
+                                             process="@form" update="messages stakeMessage :account:wallet :chip"
                                              onclick="if (!betfacesReady()) { return false; }"
                                              onerror="PF('retryPoll').start();"
                                              oncomplete="if (args &amp;&amp; args.placed) { betfacesClear(args.placed); }"/>
@@ -145,12 +145,12 @@
                 <div id="myBets">
                 <h:form id="account">
                     <p:outputPanel id="wallet">
-                        <p:poll id="poll" widgetVar="walletPoll" interval="#{wallet.pollSeconds}" process="@this" update="wallet"
+                        <p:poll id="poll" widgetVar="walletPoll" interval="#{wallet.pollSeconds}" process="@this" update="wallet :chip"
                                 global="false" onstart="return !document.hidden;" rendered="#{wallet.pollSeconds gt 0}"/>
                         <ui:fragment rendered="#{wallet.shell}">
                             <p class="loading">#{msg['wallet.loading']}</p>
                             <!-- Only if the first answer does not come. -->
-                            <p:poll id="first" interval="10" process="@this" update="wallet" global="false"
+                            <p:poll id="first" interval="10" process="@this" update="wallet :chip" global="false"
                                     onstart="return !document.hidden;"/>
                         </ui:fragment>
                         <p:card id="walletCard" header="#{wallet.title}" rendered="#{not wallet.shell}">
@@ -169,9 +169,9 @@
                         </p:card>
                     </p:outputPanel>
                     <!-- Asks only while a bet is open, when the server says something may have changed. -->
-                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
+                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet :chip" global="false"/>
                     <!-- For a bet whose answer was lost: started by the slip's error callback. -->
-                    <p:poll id="retry" widgetVar="retryPoll" interval="5" autoStart="false" process="@this" update="wallet"
+                    <p:poll id="retry" widgetVar="retryPoll" interval="5" autoStart="false" process="@this" update="wallet :chip"
                             global="false" onstart="return !document.hidden;" onsuccess="PF('retryPoll').stop();"/>
                 </h:form>
                 </div>
@@ -180,17 +180,17 @@
                         <h:form id="promo">
                             <div class="offers">
                                 <p:commandButton id="welcome" value="#{msg['promo.welcome']} +#{promotions.welcomeAmount}"
-                                                 action="#{promotions.welcome}" process="@this" update=":messages :account:wallet"
+                                                 action="#{promotions.welcome}" process="@this" update=":messages :account:wallet :chip"
                                                  styleClass="p-button-outlined p-button-sm"/>
                                 <p:commandButton id="daily" value="#{msg['promo.daily']} +#{promotions.dailyAmount}"
-                                                 action="#{promotions.daily}" process="@this" update=":messages :account:wallet"
+                                                 action="#{promotions.daily}" process="@this" update=":messages :account:wallet :chip"
                                                  styleClass="p-button-outlined p-button-sm"/>
                             </div>
                             <div class="coupon">
                                 <p:outputLabel for="code" value="#{msg['promo.coupon']}"/>
                                 <p:inputText id="code" value="#{promotions.code}" maxlength="40" autocomplete="off"/>
                                 <p:commandButton id="redeem" value="#{msg['promo.redeem']}" action="#{promotions.coupon}"
-                                                 process="@this code" update=":messages :account:wallet"
+                                                 process="@this code" update=":messages :account:wallet :chip"
                                                  styleClass="p-button-sm"/>
                             </div>
                             <p:message id="codeMessage" for="code" display="text"/>
@@ -202,7 +202,7 @@
                                     <li>
                                         <span>#{msg['promo.prize.'.concat(prize.code)]} +#{prize.amount}</span>
                                         <p:commandButton id="claim" value="#{msg['promo.claim']}" action="#{promotions.prize(prize.code)}"
-                                                         process="@this" update=":messages :account:wallet"
+                                                         process="@this" update=":messages :account:wallet :chip"
                                                          styleClass="p-button-outlined p-button-sm"/>
                                     </li>
                                 </ui:repeat>
