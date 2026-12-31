@@ -32,7 +32,7 @@ def main():
     assert "1000 gettoni" in reply, reply[:2000]
     assert "Giocata ricevuta" in e2e.fetch(EDGE, player, e2e.slip(page, e2e.stable_offers(page)[0]))[0]
 
-    time.sleep(6)  # let the shared copy expire, so that the player with a bet is the one who fills it
+    time.sleep(17)  # past s-maxage and Varnish grace, so that the player with a bet fills the next copy
     _, first = get(player)
     page, second = get(None)
     assert first["X-Cache"] == "MISS" and second["X-Cache"] == "HIT", (first["X-Cache"], second["X-Cache"])
