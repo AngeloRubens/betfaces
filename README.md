@@ -1,4 +1,4 @@
-# Quotaviva
+# BetFaces
 
 Demo tecnica di scommesse live in Jakarta Faces **senza sessione**: squadre inventate, gettoni
 senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad alcun operatore.
@@ -9,6 +9,18 @@ senza valore, nessun denaro. Non è un servizio di gioco e non è affiliata ad a
 | Mojarra | 4.1.24, sostituita nel JAR del server (`scripts/swap-mojarra.py`) |
 | PrimeFaces | 17.0.0-M3 |
 | OmniFaces | 5.6.1 (5.5.8 su Quarkus) |
+
+## Cosa c'è
+
+Calcio (1 X 2, over/under 2.5 gol), tennis (vincente, con set e game) e basket (vincente, over/under
+punti). La barra degli sport filtra nel browser, senza chiedere nulla al server. Le multiple possono
+unire sport diversi.
+
+Bonus di benvenuto, bonus giornaliero, tre coupon di prova (`BENVENUTO100`, `TRIPLETTA50`, `FACES25`)
+e due premi (prima vincita, multipla vincente). Sono gettoni senza valore. Ognuno si ritira una volta,
+solo con una POST, anche se si clicca due volte. Stanno nel `BetStore`: valgono per il nodo, e dopo due
+ore di inattività l'account può essere dimenticato, insieme a ciò che aveva ritirato. Cancellando il
+cookie si diventa un giocatore nuovo.
 
 ## Davanti a un CDN
 Gli stemmi arrivano da jsDelivr (`CDNResourceHandler` di OmniFaces), che serve questo repository al tag
@@ -42,20 +54,48 @@ Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
 
 - Vista transient, bean solo `@RequestScoped` e `@ApplicationScoped`, `NoSessionGuard` e `NoSessionFilter`:
   una `HttpSession` è un errore in ogni stage, `Production` compreso.
-- Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `QUOTAVIVA_SECRET`.
+- Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `BETFACES_SECRET`.
 - Feed simulato calcolato da seme e orologio: ogni nodo ottiene le stesse partite senza parlarsi.
 - Quote in push da un endpoint Jakarta WebSocket senza identificativi legati al nodo.
 - Schedina nel browser; il server ricontrolla la quota e la ricontrolla dopo 4 secondi di attesa: passa
   se la quota si è mossa al massimo del 5%.
 - Saldo e giocate dietro l'interfaccia `BetStore`, con operazioni atomiche e chiave di idempotenza.
 
+## Strati e punti d'ingresso
+
+Le regole stanno in classi Java senza tipi web (`feed`, `bet`) e dietro un'unica facciata,
+`it.betfaces.app.BettingFacade`: riceve l'id del giocatore e record serializzabili, risponde con codici
+di esito. La pagina Faces e l'API JSON (`ApiResource`) la usano entrambe e si limitano ad adattare;
+validazioni e testi sono in un posto solo. I testi (nome dell'applicazione compreso) stanno nel
+resource bundle `src/main/resources/it/betfaces/messages.properties`: la pagina lo legge come `#{msg}`, lo
+script li riceve come attributi `data-`, i test leggono lo stesso file. L'interfaccia non ha annotazioni
+EJB (Quarkus non ha EJB e l'EJB remoto non è nel Web Profile): per esporla in remoto basta un modulo a
+parte con un bean `@Stateless @Remote` che delega, per scalare la logica su un server applicativo
+completo, insieme a un `BetStore` condiviso.
+
+## API JSON
+
+| Metodo | Percorso | Note |
+|---|---|---|
+| GET | `/api/board` | partite e quote, uguale per tutti (`s-maxage=5`) |
+| POST | `/api/wallet` | saldo e giocate; assegna il cookie d'identità a chi non l'ha |
+| GET | `/api/wallet` | saldo e giocate di chi ha il cookie, altrimenti 401; `private, no-store` |
+| POST | `/api/bets` | `{"key": "<uuid>", "stake": 10, "takeHigher": false, "picks": [{"matchId": "0-1", "selection": "HOME", "odds": 200}]}` |
+| GET | `/api/promotions` | bonus, coupon e premi, con quelli già ritirati; `private, no-store` |
+| POST | `/api/promotions/claim` | `{"kind": "COUPON", "code": "FACES25"}`; `kind`: `WELCOME`, `DAILY`, `COUPON`, `PRIZE` |
+
+Ogni errore è JSON con un `message`, tranne il 403 a una POST di un altro sito.
+
+Le POST richiedono l'header `Origin` dello stesso sito (o `Sec-Fetch-Site: same-origin`). Davanti a un
+CDN tutto ciò che è sotto `/api/`, tranne `/api/board`, va passato senza cache e con il suo cookie.
+
 ## Stile e Figma
 
 PrimeFaces 17 usa design token (variabili CSS). Quelli del marchio stanno in
-`design/quotaviva.tokens.json`, formato W3C Design Tokens:
+`design/betfaces.tokens.json`, formato W3C Design Tokens:
 
 1. In Figma, con Tokens Studio, importa `aura.dark.tokens.json` (nell'artefatto della CI, dentro
-   `primefaces-tokens.zip`) e poi `design/quotaviva.tokens.json`.
+   `primefaces-tokens.zip`) e poi `design/betfaces.tokens.json`.
 2. Dopo una modifica, riporta il JSON nel repository ed esegui `scripts/tokens.py`: rigenera
    `tokens.css`. La CI fallisce se i due file non corrispondono.
 
@@ -66,7 +106,7 @@ viaggiano in cookie, il resto resta nel browser. Lo schema predefinito segue il 
 
 - `InMemoryBetStore` è locale al nodo: saldo e giocate **non** si spostano tra nodi e si perdono al
   riavvio. Serve un adattatore distribuito (per esempio Redis).
-- Le quote cambiano solo con il minuto di gioco (ogni 4 secondi).
+- Le quote cambiano solo a passi: minuto di calcio e azione di basket ogni 4 secondi, game di tennis ogni 9.
 - Nessuna protezione da bot o abusi.
 - Un client WebSocket che smette di leggere perde il posto, ma su GlassFish e Quarkus la connessione
   TCP può restare aperta: va chiusa dal proxy.
@@ -80,7 +120,7 @@ cookie è `Secure`.
 ## Eseguire
 
 La build, i test e l'avvio su due nodi avvengono in GitHub Actions (`.github/workflows/ci.yml`).
-L'artefatto `quotaviva` contiene WAR, log e una schermata. Gli stessi passi in locale:
+Gli artefatti `betfaces-<runtime>` contengono WAR, log e schermate. Gli stessi passi in locale:
 
 ```bash
 mvn verify
@@ -89,4 +129,10 @@ python3 -I scripts/e2e.py
 scripts/glassfish.sh stop
 ```
 
-Variabili: `QUOTAVIVA_SECRET` (almeno 32 byte), `QUOTAVIVA_SEED`, `QUOTAVIVA_MATCHES`.
+Variabili: `BETFACES_SECRET` (almeno 32 byte), `BETFACES_SEED`, `BETFACES_MATCHES` (partite di calcio,
+12 di norma; tennis e basket ne hanno 8).
+
+### In un Codespace
+
+`.devcontainer/devcontainer.json` prepara Java 21 e Maven, compila, avvia `scripts/glassfish.sh` e
+inoltra la porta 8080. Non è stato ancora provato in un Codespace.

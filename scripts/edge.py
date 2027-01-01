@@ -28,25 +28,35 @@ def main():
     else:
         sys.exit("the cache does not answer: %s" % failure)
     reply, cookies = e2e.wallet(EDGE, None, page)
-    player = next(c for c in cookies if c.startswith("qv_id=")).split(";")[0]
-    assert "1000 gettoni" in reply, reply[:2000]
+    player = next(c for c in cookies if c.startswith("bf_id=")).split(";")[0]
+    assert e2e.t("wallet.title", 1000) in reply, reply[:2000]
     bet = e2e.slip(page, e2e.stable_offers(page)[0])
-    assert "Giocata ricevuta" in e2e.fetch(EDGE, player, bet)[0]
+    assert e2e.t("outcome.PLACED") in e2e.fetch(EDGE, player, bet)[0]
 
     time.sleep(17)  # past s-maxage and Varnish grace, so that the player with a bet fills the next copy
     _, first = get(player)
     page, second = get(None)
     assert first["X-Cache"] == "MISS" and second["X-Cache"] == "HIT", (first["X-Cache"], second["X-Cache"])
     assert second["Set-Cookie"] is None, "the cache hands out a cookie"
-    assert "Saldo:" not in page and "data-key=" not in page, "a player's data is in the shared page"
+    assert e2e.SALDO not in page and "data-key=" not in page, "a player's data is in the shared page"
 
     reply, cookies = e2e.wallet(EDGE, None, page)
-    assert "1000 gettoni" in reply and any(c.startswith("qv_id=") for c in cookies), "a newcomer got a used wallet"
+    assert e2e.t("wallet.title", 1000) in reply and any(c.startswith("bf_id=") for c in cookies), "a newcomer got a used wallet"
     # Not the balance: the bet may have been refused after its delay, and the tokens given back.
-    assert 'data-key="%s"' % bet["key"] in e2e.wallet(EDGE, player, page)[0], "the player lost their wallet behind the cache"
+    assert 'data-key="%s"' % bet["slip:key"] in e2e.wallet(EDGE, player, page)[0], "the player lost their wallet behind the cache"
     themed, _ = get("primefaces.theme=lara")
     assert "ln=primefaces-lara" in themed, "the chosen preset is lost behind the cache"
     assert "ln=primefaces-lara" not in get(None)[0], "one visitor's preset is in the shared page"
+    # The API through the cache: each player gets their own wallet, none of it is kept.
+    other = next(c for c in e2e.api(EDGE, "wallet", method="POST")[1].get_all("Set-Cookie") if c.startswith("bf_id="))
+    for cookie, fresh in ((player, False), (other.split(";")[0], True), (player, False)):
+        status, headers, wallet = e2e.api(EDGE, "wallet", cookie)
+        assert status == 200 and headers["X-Cache"] == "MISS", (status, headers["X-Cache"])
+        e2e.personal(headers)
+        assert (wallet == {"balance": 1000, "bets": []}) == fresh, "somebody else's wallet: %s" % wallet
+    assert e2e.api(EDGE, "wallet")[0] == 401, "a wallet for a visitor without identity"
+    e2e.api(EDGE, "board")
+    assert e2e.api(EDGE, "board", player)[1]["X-Cache"] == "HIT", "the public board is not shared"
     print("edge cache checks passed")
 
 

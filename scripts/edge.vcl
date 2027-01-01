@@ -12,6 +12,10 @@ sub vcl_recv {
         if (req.http.Cookie ~ "(^|;\s*)primefaces\.(theme|dir)=") {
             return (pass);
         }
+        // The API is personal, all but the board: never cached, and the cookie must reach it.
+        if (req.url ~ "^/api/" && req.url != "/api/board") {
+            return (pass);
+        }
         unset req.http.Cookie;
     }
 }

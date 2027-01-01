@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs Quotaviva on two GlassFish Embedded processes, to show that no request depends on the node.
+# Runs BetFaces on two GlassFish Embedded processes, to show that no request depends on the node.
 #   scripts/glassfish.sh setup | start | stop
-# Needs JDK 21+, curl, python3 and a built target/quotaviva.war.
+# Needs JDK 21+, curl, python3 and a built target/betfaces.war.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,11 +30,11 @@ print(next(s.findtext("value") for s in E.parse(sys.stdin).getroot().iter("snaps
 }
 
 start() {
-    export QUOTAVIVA_SECRET=${QUOTAVIVA_SECRET:-$(head -c 48 /dev/urandom | base64 | tr -d '\n')}
+    export BETFACES_SECRET=${BETFACES_SECRET:-$(head -c 48 /dev/urandom | base64 | tr -d '\n')}
     local port
     for port in 8080 9080; do
         # shellcheck disable=SC2086
-        nohup java ${JAVA_OPTS:--Xmx384m} -jar "$HOME_DIR/glassfish.jar" --port=$port target/quotaviva.war \
+        nohup java ${JAVA_OPTS:--Xmx384m} -jar "$HOME_DIR/glassfish.jar" --port=$port target/betfaces.war \
             >"$HOME_DIR/node-$port.log" 2>&1 &
         echo $! >"$HOME_DIR/node-$port.pid"
     done

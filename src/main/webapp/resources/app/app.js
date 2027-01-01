@@ -7,6 +7,14 @@
         return document.getElementById(id);
     }
 
+    /** A text of the bundle, which the page carries as a data attribute, with {0}, {1} replaced. */
+    function text(key) {
+        var values = Array.prototype.slice.call(arguments, 1);
+        return field("texts").getAttribute("data-" + key).replace(/\{(\d)\}/g, function (all, index) {
+            return values[index];
+        });
+    }
+
     function price(hundredths) {
         return hundredths ? (hundredths / 100).toFixed(2) : "\u2013";
     }
@@ -21,7 +29,7 @@
     }
 
     // The slip lives in the browser and survives a reload; the server checks it all again.
-    var STORE = "quotaviva.slip";
+    var STORE = "betfaces.slip";
     // {key, stake, picks: [{matchId, selection, agreed, odds, name, moved}]}: agreed is the player's price
     // for that outcome, odds the one to bet at. Several picks, on different matches, make an accumulator.
     var slip = null;
@@ -30,7 +38,7 @@
     // The server pushes every second: past this, the prices on the page cannot be trusted.
     var STALE_AFTER = 5000;
     var lastPush = 0;
-    var SENT = "quotaviva.sent";
+    var SENT = "betfaces.sent";
     // What each key was sent with: kept like the slip, for the answer that never arrives.
     var sent = stored(function () {
         return JSON.parse(sessionStorage.getItem(SENT));
@@ -79,21 +87,21 @@
     /** What is wrong with one pick, or null. A better price may be taken on the way. */
     function problem(pick) {
         var button = cell(pick);
-        if (!button || button.closest("tr").querySelector(".minute").textContent === "Fine") {
-            return {text: "Partita terminata."};
+        if (!button || button.closest("tr").dataset.finished === "true") {
+            return {text: text("slip-finished")};
         }
         var live = Number(button.dataset.odds);
         if (!live) {
-            return {text: "Mercato sospeso."};
+            return {text: text("slip-suspended")};
         }
-        if (live !== pick.odds && live >= pick.agreed && field("higher").checked) {
+        if (live !== pick.odds && live >= pick.agreed && field("slip:higher").checked) {
             pick.moved = live === pick.agreed ? null
-                : "Quota salita: " + price(pick.agreed) + " \u2192 " + price(live);
+                : text("slip-up", price(pick.agreed), price(live));
             pick.odds = live;
             save();
         }
         return live === pick.odds ? null
-            : {text: "Quota cambiata: " + price(pick.odds) + " \u2192 " + price(live), live: live};
+            : {text: text("slip-changed", price(pick.odds), price(live)), live: live};
     }
 
     /** Everything that stands between the slip and a bet, and what to tell the player. */
@@ -104,23 +112,23 @@
         }
         if (!connected()) {
             result.blocked = true;
-            result.notes.push("Quote non aggiornate: collegamento in corso.");
+            result.notes.push(text("slip-stale"));
             return result;
         }
         // The first answer brings the identity: a bet sent before it would belong to another player.
         if (document.querySelector("#account .loading")) {
             result.blocked = true;
-            result.notes.push("Carico il saldo\u2026");
+            result.notes.push(text("wallet-loading"));
         }
         slip.picks.forEach(function (pick) {
             var found = problem(pick);
-            var text = found ? found.text : pick.moved;
+            var note = found ? found.text : pick.moved;
             if (found) {
                 result.blocked = true;
                 result.acceptable = result.acceptable || Boolean(found.live);
             }
-            if (text) {
-                result.notes.push(slip.picks.length > 1 ? pick.name + ": " + text : text);
+            if (note) {
+                result.notes.push(slip.picks.length > 1 ? pick.name + ": " + note : note);
             }
         });
         return result;
@@ -128,7 +136,7 @@
 
     function stake() {
         // The widget writes thousands with a separator.
-        return parseInt(field("stake_input").value.replace(/[^\d-]/g, ""), 10) || 0;
+        return parseInt(field("slip:stake_input").value.replace(/[^\d-]/g, ""), 10) || 0;
     }
 
     /** Exact product of the odds, as the server computes it. */
@@ -166,18 +174,18 @@
             return;
         }
         box.dataset.signature = signature;
-        box.textContent = lines.length ? "" : "Scegli una quota.";
+        box.textContent = lines.length ? "" : text("slip-empty");
         lines.forEach(function (line, index) {
             var row = document.createElement("div");
             row.className = "pick";
-            var text = document.createElement("span");
-            text.textContent = line;
+            var label = document.createElement("span");
+            label.textContent = line;
             var remove = document.createElement("button");
             remove.type = "button";
             remove.className = "drop";
             remove.dataset.index = index;
-            remove.setAttribute("aria-label", "Togli " + line);
-            row.append(text, remove);
+            remove.setAttribute("aria-label", text("slip-remove", line));
+            row.append(label, remove);
             box.append(row);
         });
     }
@@ -194,31 +202,36 @@
                 button.classList.add("picked");
             }
         });
-        field("key").value = slip ? slip.key : "";
-        field("legs").value = picks.map(function (pick) {
+        field("slip:key").value = slip ? slip.key : "";
+        field("slip:legs").value = picks.map(function (pick) {
             return pick.matchId + ":" + pick.selection + ":" + pick.odds;
         }).join(",");
         list();
-        var notes = state.notes.concat(full ? ["Al massimo " + MAX_PICKS + " partite."] : []).join(" ");
+        var notes = state.notes.concat(full ? [text("slip-full", MAX_PICKS)] : []).join(" ");
         show("notice", notes);
         write(field("noticeText"), notes);
         show("acceptOdds", state.acceptable);
         show("remove", slip);
         var total = picks.length > 1
-            ? "Multipla, " + picks.length + " partite: quota " + price(Number(product() / hundred(picks.length - 1)))
+            ? text("slip-accumulator", picks.length, price(Number(product() / hundred(picks.length - 1))))
             : "";
         write(show("total", total), total);
         var win = 0;
         if (slip && stake() > 0) {
             win = Math.min(Number(product() * BigInt(stake()) / hundred(picks.length)), MAX_PAYOUT);
         }
-        var winText = win ? "Vincita potenziale: " + win + " gettoni"
-            + (win === MAX_PAYOUT ? " (il massimo)" : "") : "";
+        var winText = win ? text(win === MAX_PAYOUT ? "slip-win-max" : "slip-win", win) : "";
         write(show("win", winText), winText);
-        var play = field("play");
+        var play = field("slip:place");
         play.classList.toggle("blocked", state.blocked);
         play.setAttribute("aria-disabled", String(state.blocked));
         board.dataset.live = String(connected());
+        field("slipCount").textContent = picks.length;
+        var balance = document.querySelector("#account .balance");
+        if (balance) {
+            write(field("chip"), balance.dataset.title);
+            field("chip").hidden = false;
+        }
     }
 
     function keepStake() {
@@ -237,6 +250,35 @@
 
     function outcome(pick) {
         return pick.matchId + ":" + pick.selection;
+    }
+
+    // Choosing a sport only hides the others: nothing is asked of the server.
+    var sports = document.querySelector(".sports");
+    var SPORT = "betfaces.sport";
+
+    function choice(sport) {
+        sports.querySelectorAll("button").forEach(function (button) {
+            button.setAttribute("aria-pressed", String(button.dataset.sport === sport));
+        });
+        board.querySelectorAll(".league").forEach(function (league) {
+            league.hidden = sport !== "all" && league.dataset.sport !== sport;
+        });
+    }
+
+    sports.addEventListener("click", function (event) {
+        var button = event.target.closest("button[data-sport]");
+        if (button) {
+            choice(button.dataset.sport);
+            stored(function () {
+                sessionStorage.setItem(SPORT, button.dataset.sport);
+            });
+        }
+    });
+    var kept = stored(function () {
+        return sessionStorage.getItem(SPORT);
+    });
+    if (kept && sports.querySelector('button[data-sport="' + CSS.escape(kept) + '"]')) {
+        choice(kept);
     }
 
     board.addEventListener("click", function (event) {
@@ -268,8 +310,7 @@
             selection: button.dataset.selection,
             agreed: Number(button.dataset.odds),
             odds: Number(button.dataset.odds),
-            name: row.querySelector(".names").textContent + " \u2014 "
-                + board.tHead.rows[0].cells[button.closest("td").cellIndex].textContent
+            name: row.dataset.names + " \u2014 " + button.dataset.label
         });
         choose(others);
     });
@@ -310,7 +351,7 @@
         });
     });
 
-    window.quotavivaReady = function () {
+    window.betfacesReady = function () {
         render();
         if (slip) {
             sent[slip.key] = slip.picks.map(outcome);
@@ -347,7 +388,7 @@
         saveSent();
     }
 
-    window.quotavivaClear = function (key) {
+    window.betfacesClear = function (key) {
         var placed = sent[key] || [];
         forget(key); // the wallet shows it too: the same outcome chosen again from now on is another bet
         cleared(key, placed);
@@ -368,11 +409,15 @@
         }
     }
 
-    function crest(image, team) {
-        var city = team.slice(team.lastIndexOf(" ") + 1);
-        var source = document.querySelector('#crests [data-city="' + CSS.escape(city) + '"]');
-        if (source && image.getAttribute("src") !== source.dataset.src) {
-            image.setAttribute("src", source.dataset.src);
+    function crest(mark, team) {
+        var name = team.slice(team.lastIndexOf(" ") + 1);
+        if (mark.tagName !== "IMG") {
+            write(mark, name.charAt(0)); // a player: the initial stands for a crest
+            return;
+        }
+        var source = document.querySelector('#crests [data-city="' + CSS.escape(name) + '"]');
+        if (source && mark.getAttribute("src") !== source.dataset.src) {
+            mark.setAttribute("src", source.dataset.src);
         }
     }
 
@@ -382,15 +427,27 @@
             return;
         }
         row.dataset.id = match.id;
-        row.querySelector(".minute").textContent = match.finished ? "Fine" : match.minute;
-        row.querySelector(".names").textContent = match.home + " - " + match.away;
-        crest(row.querySelector("img.home"), match.home);
-        crest(row.querySelector("img.away"), match.away);
-        row.querySelector(".score").textContent = match.score;
+        row.dataset.finished = String(match.finished);
+        row.querySelector(".minute").textContent = match.clock !== undefined ? match.clock : match.minute;
+        row.dataset.names = match.home + " - " + match.away;
+        row.querySelector(".name.home").textContent = match.home;
+        row.querySelector(".name.away").textContent = match.away;
+        crest(row.querySelector(".crest.home"), match.home);
+        crest(row.querySelector(".crest.away"), match.away);
+        row.querySelector(".points").textContent = match.score;
+        row.querySelector(".detail").textContent = match.detail || "";
+        row.querySelectorAll(".line").forEach(function (line) {
+            if (match.line !== undefined) {
+                line.textContent = match.line + ".5";
+            }
+        });
         row.classList.toggle("suspended", match.suspended);
         row.querySelectorAll("button.price").forEach(function (button) {
             var next = match.odds[button.dataset.selection];
             var previous = Number(button.dataset.odds);
+            if (match.labels) {
+                button.dataset.label = match.labels[button.dataset.selection];
+            }
             button.disabled = !next;
             button.textContent = price(next);
             button.classList.remove("up", "down");
@@ -439,13 +496,13 @@
     }
 
     // Ticked unless the player unticked it: without it almost every slip stops to ask.
-    field("higher").checked = stored(function () {
-        return localStorage.getItem("quotaviva.higher");
+    field("slip:higher").checked = stored(function () {
+        return localStorage.getItem("betfaces.higher");
     }) !== "false";
-    field("higher").addEventListener("change", function () {
+    field("slip:higher").addEventListener("change", function () {
         var checked = String(this.checked);
         stored(function () {
-            localStorage.setItem("quotaviva.higher", checked);
+            localStorage.setItem("betfaces.higher", checked);
         });
         render();
     });

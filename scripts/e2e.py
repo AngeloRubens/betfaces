@@ -6,6 +6,24 @@ A, B = ("localhost", 8080), ("localhost", 9080)
 PATH = "/"  # GlassFish Embedded deploys a single application at the root
 
 
+def _bundle():
+    path = pathlib.Path(__file__).resolve().parent.parent / "src/main/resources/it/betfaces/messages.properties"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
+
+
+BUNDLE = _bundle()
+SALDO = BUNDLE["wallet.title"].split("{")[0].strip()
+
+
+def t(key, *values):
+    """The application's own wording, as it writes it."""
+    text = BUNDLE[key]
+    for index, value in enumerate(values):
+        text = text.replace("{%d}" % index, str(value))
+    return text
+
+
 def base(node):
     return "http://%s:%d" % node
 
@@ -24,12 +42,12 @@ def fetch(node, cookie=None, data=None, origin=None, path=PATH):
         return response.read().decode(), cookies
 
 
-def stable_offers(page):
+def stable_offers(page, sport="football"):
     """(match, selection, odds) for prices unlikely to move: the shortest ones, well before full time."""
     offers = []
     for row in re.findall(r'<tr[^>]* data-id=.*?</tr>', page, re.S):
         minute = re.search(r'class="minute">\s*(\d+)', row)
-        if minute and int(minute.group(1)) < 70:
+        if 'data-sport="%s"' % sport in row and (sport != "football" or minute and int(minute.group(1)) < 70):
             match = re.search(r' data-id="([^"]+)"', row).group(1)
             prices = [(int(o), s) for s, o in re.findall(r'data-selection="(\w+)"[^>]* data-odds="(\d+)"', row)]
             if prices:
@@ -52,15 +70,16 @@ def slip(page, offer=None):
     button = re.search(r'<tr[^>]* data-id="([^"]+)"(?:(?!</tr>).)*?data-selection="(\w+)"[^>]* data-odds="(\d+)"',
                        page, re.S)
     assert button, "no odds on the board"
-    play = re.search(r'<button id="([^"]+)" name="[^"]+"([^>]*)>(?:(?!</button>).)*Gioca', form, re.S)
+    play = re.search(r'<button id="([^"]+)" name="[^"]+"([^>]*)>(?:(?!</button>).)*' + t("slip.play"), form, re.S)
     submit = play.group(1)
     # Ask for exactly what the browser would: the ids in the button's own PrimeFaces.ab call.
     render = re.search(r'\bu:"([^"]+)"', html.unescape(play.group(2))).group(1)
     render = " ".join(re.split(r"[ ,]+", render))  # as PrimeFaces' own script does before sending
-    stake = next(n for n in fields if n.startswith("stake") and n.endswith("_input"))
+    stake = "slip:stake_input"
+    assert stake in fields, sorted(fields)
     offers = offer if isinstance(offer, list) else [offer or button.groups()]
     fields.update({
-        "key": str(uuid.uuid4()), "legs": ",".join(":".join(o) for o in offers),
+        "slip:key": str(uuid.uuid4()), "slip:legs": ",".join(":".join(o) for o in offers),
         stake: "10", stake.replace("_input", "_hinput"): "10",
         "jakarta.faces.partial.ajax": "true", "jakarta.faces.source": submit,
         "jakarta.faces.partial.execute": "@all", "jakarta.faces.partial.render": render,
@@ -103,21 +122,152 @@ def visit(node):
     page, cookies = fetch(node)
     assert not cookies, "the shared page sets a cookie: %s" % cookies
     reply, issued = wallet(node, None, page)
-    return page, next(c for c in issued if c.startswith("qv_id=")).split(";")[0], reply
+    return page, next(c for c in issued if c.startswith("bf_id=")).split(";")[0], reply
+
+
+def api(node, path, cookie=None, body=None, origin=None, method=None, content=None):
+    """A call of the JSON API: status, headers and the decoded answer."""
+    headers = {"Cookie": cookie} if cookie else {}
+    data = None
+    if body is not None or method == "POST":
+        headers["Content-Type"] = content or "application/json"
+        data = (body if isinstance(body, str) else json.dumps({} if body is None else body)).encode()
+        if origin != "":
+            headers["Origin"] = origin or base(node)
+    request = urllib.request.Request(base(node) + PATH + "api/" + path, data, headers)
+    try:
+        response = urllib.request.urlopen(request, timeout=30)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        assert not any("JSESSIONID" in c for c in response.headers.get_all("Set-Cookie") or []), "a session cookie"
+        answer = response.read()
+        if response.headers["Content-Encoding"] == "gzip":
+            answer = gzip.decompress(answer)
+        answer = answer.decode()
+        is_json = "json" in (response.headers["Content-Type"] or "")
+        return response.status, response.headers, json.loads(answer) if is_json else answer
+
+
+def personal(headers):
+    cache = ",".join(headers.get_all("Cache-Control") or [])
+    assert "no-store" in cache and "s-maxage" not in cache and "public" not in cache, "a cache may keep it: " + cache
+
+
+SPORTS = {"football": 12, "tennis": 8, "basketball": 8}
+
+
+def sports(board):
+    return {sport: sum(m["sport"] == sport for m in board) for sport in {m["sport"] for m in board}}
+
+
+def across_sports():
+    """One bet on a football, a tennis and a basketball match, through the API."""
+    player = next(c for c in api(A, "wallet", method="POST")[1].get_all("Set-Cookie")).split(";")[0]
+    seen = []
+    for _ in range(12):
+        page = fetch(A)[0]
+        offers = [stable_offers(page, sport) for sport in SPORTS]
+        if all(offers):
+            picks = [{"matchId": o[0][0], "selection": o[0][1], "odds": int(o[0][2])} for o in offers]
+            bet = {"key": str(uuid.uuid4()), "stake": 10, "takeHigher": True, "picks": picks}
+            status, _, answer = api(B, "bets", player, bet)
+            if status == 200:
+                break
+            assert status == 409, (status, answer)
+            seen.append((answer["outcome"], picks))
+        else:
+            seen.append([len(o) for o in offers])
+        time.sleep(1)
+    else:
+        sys.exit("no bet across the three sports was accepted: %s" % seen[-4:])
+    legs = answer["wallet"]["bets"][0]["legs"]
+    assert len(legs) == 3 and answer["wallet"]["balance"] == 990, answer
+
+
+def api_checks():
+    status, headers, board = api(A, "board")
+    assert status == 200 and sports(board) == SPORTS and "s-maxage=5" in headers["Cache-Control"], (status, headers)
+    assert not headers.get_all("Set-Cookie"), "the public board sets a cookie"
+    status, headers, _ = api(A, "wallet")
+    assert status == 401 and not headers.get_all("Set-Cookie"), status
+    personal(headers)
+    status, headers, mine = api(B, "wallet", method="POST")
+    assert status == 200 and mine["balance"] == 1000, (status, mine)
+    personal(headers)
+    player = next(c for c in headers.get_all("Set-Cookie") if c.startswith("bf_id=")).split(";")[0]
+    status, headers, mine = api(B, "wallet", player)
+    assert status == 200 and mine == {"balance": 1000, "bets": []}, (status, mine)
+    personal(headers)
+    for origin in ("http://evil.example", ""):
+        status, headers, answer = api(B, "wallet", player, method="POST", origin=origin)
+        assert status == 403 and t("error.page") in answer, "cross-site: %r %s %s" % (origin, status, answer)
+        personal(headers)
+        assert api(B, "bets", player, {}, origin=origin)[0] == 403, "cross-site: %r" % origin
+    for body in ("nonsense", "[]", {"picks": 1}, "x" * 5000, '{"key":' + "[" * 3000,
+                 '{"key": "k", "picks": [], "stake": 1e99999999999}'):
+        assert api(B, "bets", player, body)[0] == 400, body
+    # Whatever goes wrong the answer is JSON, and the same on every runtime.
+    for path, method, content, expected in (("nothing", "GET", None, 404), ("bets", "GET", None, 405),
+                                            ("bets", "POST", "text/plain", 415)):
+        status, headers, answer = api(B, path, player, method=method, content=content)
+        assert status == expected and answer == {"message": t("api.badRequest")}, (path, status, answer)
+        personal(headers)
+    for _ in range(10):
+        offer = stable_offers(fetch(B)[0])[0]
+        key = str(uuid.uuid4())
+        bet = {"key": key, "stake": 10, "picks": [{"matchId": offer[0], "selection": offer[1], "odds": int(offer[2])}]}
+        status, headers, answer = api(B, "bets", player, dict(bet, stake=501))
+        assert status == 400 and answer["outcome"] == "BAD_STAKE", (status, answer)
+        status, headers, answer = api(B, "bets", player, bet)
+        if status == 200:
+            break
+        assert status == 409, (status, answer)
+    assert answer["outcome"] == "PLACED" and answer["message"] == t("outcome.PLACED"), answer
+    personal(headers)
+    status, _, again = api(B, "bets", player, bet)
+    assert status == 200 and again["outcome"] == "DUPLICATE" and len(again["wallet"]["bets"]) == 1, again
+    # One facade: the page shows the bet placed through the API.
+    page, _ = fetch(B)
+    assert 'data-key="%s"' % key in wallet(B, player, page)[0], "the page does not see the API's bet"
+
+
+def promotions_checks():
+    """Rewards through the API: once each, by POST of the same origin only, never cached."""
+    status, headers, _ = api(A, "promotions")
+    assert status == 401, status
+    personal(headers)
+    player = api(A, "wallet", method="POST")[1].get_all("Set-Cookie")[0].split(";")[0]
+    welcome = {"kind": "WELCOME"}
+    assert api(A, "promotions/claim", player, welcome, origin="http://evil.example")[0] == 403
+    status, headers, answer = api(A, "promotions/claim", player, welcome)
+    assert status == 200 and answer["wallet"]["balance"] == 1200 and answer["message"] == t("outcome.GRANTED_AMOUNT", 200), answer
+    personal(headers)
+    status, _, answer = api(A, "promotions/claim", player, welcome)
+    assert status == 409 and answer["outcome"] == "ALREADY_CLAIMED" and answer["wallet"]["balance"] == 1200, answer
+    status, _, answer = api(A, "promotions/claim", player, {"kind": "COUPON", "code": "nope"})
+    assert status == 400 and answer["outcome"] == "UNKNOWN_COUPON", answer
+    status, _, answer = api(A, "promotions/claim", player, {"kind": "PRIZE", "code": "FIRST_WIN"})
+    assert status == 409 and answer["outcome"] == "NOT_ELIGIBLE", answer
+    assert api(A, "promotions/claim", player, {"kind": "MONEY"})[0] == 400
+    status, headers, offers = api(A, "promotions", player)
+    assert status == 200 and [o["kind"] for o in offers if o["claimed"]] == ["WELCOME"], offers
+    personal(headers)
 
 
 def main():
     page, anonymous = fetch(A)
     assert not anonymous, "the shared page sets a cookie: %s" % anonymous
-    assert "Saldo:" not in page, "a wallet in the shared page"
-    request = urllib.request.Request(base(A) + PATH, headers={"Cookie": "qv_id=whatever"})
+    assert SALDO not in page, "a wallet in the shared page"
+    assert "<!--" not in page, "comments of the sources reach the browser"
+    request = urllib.request.Request(base(A) + PATH, headers={"Cookie": "bf_id=whatever"})
     with urllib.request.urlopen(request, timeout=30) as response:
         assert "s-maxage=5" in response.headers["Cache-Control"], response.headers["Cache-Control"]
     reply, cookies = wallet(A, None, page)
-    assert "1000 gettoni" in reply, reply[:2000]
+    assert t("wallet.title", 1000) in reply, reply[:2000]
     missing = re.findall(r'[^"]*RES_NOT_FOUND[^"]*|[^"]*/jakarta\.faces\.resource/theme\.css[^"]*ln=primefaces-saga[^"]*', page)
     assert not missing, "the page asks for resources that do not exist: %s" % missing
-    mine = [c for c in cookies if c.startswith("qv_id=")]
+    mine = [c for c in cookies if c.startswith("bf_id=")]
     assert mine, "no identity cookie in %r, page starts %r" % (cookies, page[:300])
     cookie = mine[0].split(";")[0]
     buttons = re.findall(r'<button[^>]*data-selection=[^>]*>', page)
@@ -127,22 +277,22 @@ def main():
     assert "HttpOnly" in mine[0] and "SameSite=Lax" in mine[0], mine[0]
 
     _, again = wallet(B, cookie, page)
-    assert not any(c.startswith("qv_id=") for c in again), \
+    assert not any(c.startswith("bf_id=") for c in again), \
         "node B did not recognise the identity issued by node A: sent %r, got %r" % (cookie, again)
 
     # A page rendered by node A is posted to node B. Odds move, so allow a few attempts.
     for _ in range(10):
         page, _ = fetch(A)
         reply, _ = fetch(B, cookie, slip(page))
-        if "Giocata ricevuta" in reply:
+        if t("outcome.PLACED") in reply:
             break
     else:
         sys.exit("no bet was accepted by node B:\n" + reply[:3000])
-    assert "990 gettoni" in reply, reply[:3000]
+    assert t("wallet.title", 990) in reply, reply[:3000]
 
     with urllib.request.urlopen(urllib.request.Request(base(A) + PATH, headers={"Cookie": cookie}), timeout=30) as response:
         shared = response.read().decode()
-    assert "Saldo:" not in shared and "data-key=" not in shared, "a GET shows the wallet of the cookie it carries"
+    assert SALDO not in shared and "data-key=" not in shared, "a GET shows the wallet of the cookie it carries"
     request = urllib.request.Request(base(A) + PATH, b"account=account", {"Cookie": cookie, "Origin": base(A)})
     with urllib.request.urlopen(request, timeout=30) as response:
         assert "no-store" in ",".join(response.headers.get_all("Cache-Control") or []), "a page with a wallet can be stored"
@@ -152,19 +302,19 @@ def main():
     for attempt in range(8):
         page, player, _ = visit(A)
         offers = stable_offers(page)
-        if "Giocata ricevuta" in fetch(B, player, slip(page, offers[attempt % len(offers)]))[0]:
+        if t("outcome.PLACED") in fetch(B, player, slip(page, offers[attempt % len(offers)]))[0]:
             time.sleep(5)
-            bets = wallet(B, player, page)[0].split("Saldo:", 1)[1]
-            outcomes.append("accettata" if ">accettata<" in bets else "altro")
+            bets = wallet(B, player, page)[0].split(SALDO, 1)[1]
+            outcomes.append("accettata" if ">%s<" % t("status.ACCEPTED") in bets else "altro")
     assert "accettata" in outcomes, "no bet was accepted after the delay: %s" % outcomes
 
     # Two matches in one bet, rendered by node A and placed on node B.
     for _ in range(10):
         page, player, _ = visit(A)
         reply, _ = fetch(B, player, slip(page, stable_offers(page)[:2]))
-        if "Giocata ricevuta" in reply:
+        if t("outcome.PLACED") in reply:
             break
-    assert "multipla a" in reply and "990 gettoni" in reply, "no accumulator was placed: " + reply[:3000]
+    assert t("wallet.accumulator", "").rstrip(" ,") in reply and t("wallet.title", 990) in reply, "no accumulator was placed: " + reply[:3000]
 
     # A GET must never be treated as a postback.
     try:
@@ -196,7 +346,7 @@ def main():
             body = error.read()
             body = (gzip.decompress(body) if error.headers["Content-Encoding"] == "gzip" else body).decode()
             assert error.code == (500 if data else 404), error.code
-            assert "andato storto" in body and "Exception" not in body, "the error page shows: " + body[:500]
+            assert t("error.page") in body and "Exception" not in body, "the error page shows: " + body[:500]
             assert "text/html" in (error.headers["Content-Type"] or ""), "the error page has no type"
 
     try:
@@ -221,13 +371,16 @@ def main():
         if [m["id"] for m in boards[0]] == [m["id"] for m in boards[1]]:
             break
     for board in boards:
-        assert len(board) == 20
+        assert sports(board) == SPORTS, sports(board)
     assert [m["home"] for m in boards[0]] == [m["home"] for m in boards[1]], "the nodes disagree"
 
     for resource in re.findall(r'(?:src|href)="(/jakarta\.faces\.resource/[^"]+)"', page):
         assert re.search(r"[?&;]v=", resource), "cached for a year without a version: " + resource
         with urllib.request.urlopen(base(A) + html.unescape(resource), timeout=30) as response:
             assert "max-age=31536000" in (response.headers["Cache-Control"] or ""), "not cached: " + resource
+    api_checks()
+    across_sports()
+    promotions_checks()
     print("end-to-end checks passed")
 
 
