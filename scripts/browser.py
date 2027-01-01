@@ -25,22 +25,22 @@ driver = webdriver.Chrome(options=options)
 # Between the page and the real socket: what is asked and what arrives is recorded, and can be held back.
 WIRE = """
     const Real = window.WebSocket;
-    const wire = window.wire = {sent: [], got: [], hold: {}, seen: {}, drop: 0, made: [], opened: []};
+    const wire = window.wire = {sent: [], got: [], hold: {}, drop: 0, made: [], opened: []};
     window.WebSocket = function (url) {
         wire.made.push(performance.now());
+        let seen = {}; // per connection: one given up may still be delivering
         const socket = {
             onopen: null, onmessage: null, onclose: null, closed: false,
             get readyState() { return real ? real.readyState : 3; },
             send(data) {
                 wire.sent.push(data);
-                wire.seen = {};
+                seen = {};
                 real.send(data);
             },
             close() { socket.closed = true; if (real) { real.close(); } }
         };
         const real = wire.fail ? null : new Real(url);
         wire.last = socket;
-        wire.seen = {};
         if (!real) {
             setTimeout(() => socket.onclose && socket.onclose(), 10);
             return socket;
@@ -48,11 +48,11 @@ WIRE = """
         real.onopen = () => socket.onopen && socket.onopen();
         real.onclose = () => socket.onclose && socket.onclose();
         real.onmessage = event => {
-            if (wire.mute) { return; }
+            if (wire.mute || wire.last !== socket) { return; }
             if (wire.drop > 0) { wire.drop--; return; }
             const message = JSON.parse(event.data);
-            message.matches = message.matches.filter(m => !wire.hold[m.slot] && !(wire.freeze && wire.seen[m.slot]));
-            message.matches.forEach(m => { wire.got.push(m.slot); wire.seen[m.slot] = m.home !== undefined; });
+            message.matches = message.matches.filter(m => !wire.hold[m.slot] && !(wire.freeze && seen[m.slot]));
+            message.matches.forEach(m => { wire.got.push(m.slot); seen[m.slot] = m.home !== undefined; });
             if (socket.onmessage) { socket.onmessage({data: JSON.stringify(message)}); }
         };
         return socket;
