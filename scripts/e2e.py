@@ -179,6 +179,7 @@ def channel_checks():
             moved = [match for match in message["matches"] if "home" not in match]
     assert moved and all("labels" not in match for match in moved), "names are sent again: %s" % moved[:2]
     # The slip goes the same way: any node prices it, by the rules that judge the bet.
+    channel.subscribe(everything)  # three matches may all be closed at once; the whole board is not
     for attempt in range(1, 7):  # a market may be suspended, or a match may end, while asked about
         channel.send("resync")
         fresh = channel.until(lambda m: m["full"] and m["matches"])
@@ -205,6 +206,7 @@ def channel_checks():
     assert answer["blocked"] and answer["acceptable"], answer
     channel.send('{"slip":{"rev":9,"higher":true,"stake":10,"picks":[]}}')
     channel.until(lambda m: "slip" in m and m["slip"]["rev"] == 9, 3)
+    channel.subscribe([0, 1, 12])
     channel.subscribe([0, 20])
     added = channel.until(lambda m: whole(m, 20))
     later = [channel.receive() for _ in range(3)]
