@@ -1,8 +1,10 @@
 package it.betfaces.web;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.json.Json;
+import jakarta.json.JsonBuilderFactory;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
@@ -12,11 +14,14 @@ import it.betfaces.domain.feed.Match;
 /** Wire format of the live board: the whole of it for the API, matches and messages for the channels. */
 public final class BoardJson {
 
+    /** {@code Json.createObjectBuilder()} looks the provider up at every call: too dear for each client each second. */
+    private static final JsonBuilderFactory JSON = Json.createBuilderFactory(Map.of());
+
     private BoardJson() {
     }
 
     public static String of(List<Match> matches) {
-        JsonArrayBuilder array = Json.createArrayBuilder();
+        JsonArrayBuilder array = JSON.createArrayBuilder();
         matches.forEach(match -> array.add(object(match)));
         return array.build().toString();
     }
@@ -35,7 +40,7 @@ public final class BoardJson {
             if (before == null || !before.members.get("id").equals(members.get("id"))) {
                 return whole;
             }
-            JsonObjectBuilder moved = Json.createObjectBuilder()
+            JsonObjectBuilder moved = JSON.createObjectBuilder()
                     .add("slot", members.get("slot"))
                     .add("id", members.get("id"));
             boolean any = false;
@@ -61,9 +66,9 @@ public final class BoardJson {
     }
 
     private static JsonObjectBuilder object(Match match) {
-        JsonObjectBuilder odds = Json.createObjectBuilder();
+        JsonObjectBuilder odds = JSON.createObjectBuilder();
         match.odds().forEach((selection, price) -> odds.add(selection.name(), price));
-        return Json.createObjectBuilder()
+        return JSON.createObjectBuilder()
                     .add("slot", match.slot())
                     .add("id", match.id())
                     .add("home", match.home())
@@ -81,7 +86,7 @@ public final class BoardJson {
     }
 
     private static JsonObjectBuilder labels(Match match) {
-        JsonObjectBuilder labels = Json.createObjectBuilder();
+        JsonObjectBuilder labels = JSON.createObjectBuilder();
         match.sport().selections().forEach(s -> labels.add(s.name(), Texts.label(s, match.line())));
         return labels;
     }

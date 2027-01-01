@@ -47,6 +47,9 @@ final class Subscription {
     /** The slip to quote, and what was last said about it; null while there is none. */
     private Slip slip;
     private String said;
+    /** The slots of the slip's matches, and whether one of them has moved since the slip was last priced. */
+    private final BitSet watched = new BitSet();
+    private boolean stale;
     private final StringBuilder pieces = new StringBuilder();
 
     Subscription(long nanos) {
@@ -138,7 +141,15 @@ final class Subscription {
         slip = new Slip(Long.parseLong(asked.group(1)), new SlipRequest(picks,
                 Long.parseLong(asked.group(3)), Boolean.parseBoolean(asked.group(2))));
         said = null;
+        watched.clear();
+        // The slot is where a match's id begins.
+        picks.forEach(pick -> watched.set(Integer.parseInt(pick.matchId().substring(0, pick.matchId().indexOf('-')))));
         return null;
+    }
+
+    /** Takes note of what moved on the board: a slip none of it touches keeps the quote it has. */
+    synchronized void touched(BitSet changed) {
+        stale |= watched.intersects(changed);
     }
 
     /** Whether a slip has arrived that nothing has been said about yet. */
@@ -148,9 +159,10 @@ final class Subscription {
 
     /** What to say about the slip now, or null if there is none or it was already said. */
     synchronized String news(Function<Slip, String> quote) {
-        if (slip == null) {
+        if (slip == null || said != null && !stale) {
             return null;
         }
+        stale = false;
         String now = quote.apply(slip);
         if (now.equals(said)) {
             return null;

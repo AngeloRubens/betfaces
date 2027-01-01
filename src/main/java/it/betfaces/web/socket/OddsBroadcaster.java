@@ -173,6 +173,7 @@ public class OddsBroadcaster {
             }
             boolean everybody = ++ticks % FULL_EVERY == 0;
             clients.forEach((session, subscription) -> {
+                subscription.touched(changed); // even if this client cannot be sent anything just now
                 push(session, subscription, everybody, whole, moved, changed, known, at, stamp);
                 if (!clients.containsKey(session)) {
                     remove(session); // it left meanwhile: nothing may be kept of it

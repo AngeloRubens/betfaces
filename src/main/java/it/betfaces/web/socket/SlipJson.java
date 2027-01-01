@@ -2,8 +2,10 @@ package it.betfaces.web.socket;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.json.Json;
+import jakarta.json.JsonBuilderFactory;
 import jakarta.json.JsonArrayBuilder;
 
 import it.betfaces.domain.betting.Bet;
@@ -13,18 +15,21 @@ import it.betfaces.web.Texts;
 /** A quote as the page shows it: words from the bundle, numbers only where the page sends them back. */
 final class SlipJson {
 
+    /** {@code Json.createObjectBuilder()} looks the provider up at every call: too dear for each client each second. */
+    private static final JsonBuilderFactory JSON = Json.createBuilderFactory(Map.of());
+
     private SlipJson() {
     }
 
     static String write(long revision, SlipQuote quote, long stake) {
-        JsonArrayBuilder lines = Json.createArrayBuilder();
+        JsonArrayBuilder lines = JSON.createArrayBuilder();
         List<String> notes = new ArrayList<>();
         boolean blocked = false;
         boolean acceptable = false;
         for (SlipQuote.Line line : quote.lines()) {
             String label = Texts.label(line.pick().selection(), line.line());
             String name = line.home() == null ? label : line.home() + " - " + line.away() + " \u2014 " + label;
-            lines.add(Json.createObjectBuilder()
+            lines.add(JSON.createObjectBuilder()
                     .add("match", line.pick().matchId())
                     .add("selection", line.pick().selection().name())
                     .add("text", Texts.get("slip.line", name, Texts.price(line.odds())))
@@ -41,7 +46,7 @@ final class SlipJson {
                 ? Texts.get("slip.accumulator", quote.lines().size(), Texts.price(quote.total())) : "";
         String win = quote.payout() == 0 ? ""
                 : Texts.get(quote.payout() >= Bet.MAX_PAYOUT ? "slip.winMax" : "slip.win", quote.payout());
-        return Json.createObjectBuilder()
+        return JSON.createObjectBuilder()
                 .add("rev", revision)
                 .add("blocked", blocked)
                 .add("acceptable", acceptable)

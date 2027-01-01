@@ -402,4 +402,25 @@ class ChannelTest {
         assertNull(subscription.accept("{\"slots\":[]}", 1000, 0), "slips used up the subscriptions");
         assertEquals("Too many changes", subscription.accept(slip(99, true, 10), 1000, 0));
     }
+    @Test
+    void aSlipIsPricedAgainOnlyWhenOneOfItsMatchesHasMoved() {
+        Subscription subscription = new Subscription(0);
+        subscription.accept("{\"slip\":{\"rev\":1,\"higher\":true,\"stake\":10,\"picks\":["
+                + "{\"match\":\"1-1\",\"selection\":\"HOME\",\"agreed\":200}]}}", 3, 0);
+        int[] priced = {0};
+        java.util.function.Function<Subscription.Slip, String> quote = slip -> "quote " + ++priced[0];
+        assertEquals("quote 1", subscription.news(quote));
+        java.util.BitSet elsewhere = new java.util.BitSet();
+        elsewhere.set(0);
+        elsewhere.set(2);
+        subscription.touched(elsewhere);
+        assertNull(subscription.news(quote));
+        assertEquals(1, priced[0], "priced although none of its matches moved");
+        java.util.BitSet its = new java.util.BitSet();
+        its.set(1);
+        subscription.touched(its);
+        subscription.touched(elsewhere); // a client that could not be sent to is still owed the price
+        assertEquals("quote 2", subscription.news(quote));
+    }
+
 }
