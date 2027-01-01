@@ -144,6 +144,10 @@ def layout():
     assert js("return [...document.querySelectorAll('.sports input')].map(i => i.value)") == [
         "all", "football", "tennis", "basketball"]
     assert js("return document.querySelectorAll('.sports svg').length") == 4, "the drawings of the sports are gone"
+    stacked = js("""return [...document.querySelectorAll('.sports > div')].map(b =>
+        [b.getBoundingClientRect().top, b.scrollWidth - b.clientWidth])""")
+    assert [top for top, cut in stacked] == sorted({top for top, cut in stacked}) and all(cut <= 0 for top, cut in stacked), \
+        "the sports are not a list with whole names: %s" % stacked
     buttons = driver.find_elements(By.CSS_SELECTOR, ".sports > div")
     buttons[1].click()
     assert js("return [...document.querySelectorAll('.league')].every(l => l.hidden === (l.dataset.sport !== 'football'))")

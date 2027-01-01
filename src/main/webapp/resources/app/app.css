@@ -38,7 +38,7 @@ body {
     align-items: start;
 }
 .filter { position: sticky; top: 1rem; }
-.sports.p-selectbutton { display: flex; flex-direction: column; gap: .35rem; background: none; border: 0; }
+#filter .sports { display: flex; flex-direction: column; gap: .35rem; background: none; border: 0; }
 .sports > div {
     display: flex; align-items: center; justify-content: flex-start; gap: .6rem;
     padding: .6rem .8rem; border: 1px solid var(--p-content-border-color); border-radius: var(--p-content-border-radius);
@@ -131,7 +131,7 @@ tr.stale .price { opacity: .6; }
     .layout { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .5rem .5rem 4.5rem; }
     aside { grid-column: 1; }
     .filter { position: static; min-width: 0; }
-    .sports.p-selectbutton { flex-direction: row; overflow-x: auto; }
+    #filter .sports { flex-direction: row; overflow-x: auto; }
     .sports > div.p-state-active { box-shadow: inset 0 -3px var(--p-primary-color); }
     /* A match takes two lines: who plays, then its prices, each with its name. */
     table, tbody { display: block; }
