@@ -76,7 +76,7 @@ public class InMemoryBetStoreTest {
     }
 
     public static final class MutableClock extends Clock {
-        Instant now = Instant.parse("2026-01-01T12:00:00Z");
+        public Instant now = Instant.parse("2026-01-01T12:00:00Z");
 
         @Override
         public Instant instant() {
