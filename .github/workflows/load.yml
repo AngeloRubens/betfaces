@@ -40,7 +40,7 @@ jobs:
             *) log=.${{ matrix.runtime }}/node-8080.log ;;
           esac
           slip=false
-          if grep -q '"slip' src/main/java/it/betfaces/web/Subscription.java; then slip=true; fi
+          if grep -q '"slip' src/main/java/it/betfaces/web/socket/Subscription.java; then slip=true; fi
           java -Xmx1g scripts/load/Load.java "$pid" "$log" 45 $slip 500 1000 2000 5000
       - name: Server errors
         if: always()
