@@ -32,7 +32,10 @@
                 <a href="#myBets">#{msg['nav.bets']}</a>
                 <a href="#promos">#{msg['nav.promotions']}</a>
             </nav>
-            <span id="chip" class="chip" hidden="hidden"></span>
+            <!-- Updated together with the wallet. -->
+            <p:outputPanel id="chip">
+                <h:outputText value="#{wallet.title}" styleClass="chip" rendered="#{not wallet.shell}"/>
+            </p:outputPanel>
         </header>
         <p class="demo">#{msg['demo.notice']}</p>
         <main class="layout">
@@ -124,9 +127,10 @@
                                            maxValue="#{betSlip.maxStake}" decimalPlaces="0"/>
                             <!-- async: a queued request would read the form later, after another choice. -->
                             <p:commandButton id="place" value="#{msg['slip.play']}" action="#{betSlip.place}" async="true"
-                                             process="@form" update="messages stakeMessage :account:wallet"
+                                             process="@form" update="messages stakeMessage :account:wallet :chip"
                                              onclick="if (!betfacesReady()) { return false; }"
-                                             oncomplete="if (args.placed) { betfacesClear(args.placed); }"/>
+                                             timeout="15000"
+                                             oncomplete="if (args &amp;&amp; args.placed) { betfacesClear(args.placed); }"/>
                         </div>
                         <p:message id="stakeMessage" for="stake" display="text"/>
                         <label class="higher">
@@ -141,12 +145,18 @@
                 <div id="myBets">
                 <h:form id="account">
                     <p:outputPanel id="wallet">
-                        <ui:fragment rendered="#{wallet.shell}"><p class="loading">#{msg['wallet.loading']}</p></ui:fragment>
+                        <!-- Each asks once: the answer brings the next one, or the handler below starts the retry. A timer that
+                             went on would pile requests up in the queue of PrimeFaces while the server does not answer. -->
+                        <p:poll id="poll" widgetVar="walletPoll" interval="#{wallet.pollSeconds}" process="@this" update="wallet :chip"
+                                global="false" async="true" timeout="10000" rendered="#{wallet.pollSeconds gt 0}"
+                                onstart="PF('walletPoll').stop(); return !document.hidden;"/>
+                        <ui:fragment rendered="#{wallet.shell}">
+                            <p class="loading">#{msg['wallet.loading']}</p>
+                        </ui:fragment>
                         <p:card id="walletCard" header="#{wallet.title}" rendered="#{not wallet.shell}">
-                            <span class="balance" data-title="#{wallet.title}" hidden="hidden"></span>
                             <ul class="bets">
                                 <ui:repeat id="bets" value="#{wallet.bets}" var="b">
-                                    <li data-key="#{b.key}">
+                                    <li data-key="#{b.key}" data-status="#{b.status}">
                                         <ui:repeat id="legs" value="#{b.legs}" var="l">
                                             <span class="leg">#{wallet.leg(l)}</span>
                                         </ui:repeat>
@@ -158,10 +168,15 @@
                             </ul>
                         </p:card>
                     </p:outputPanel>
-                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
-                    <p:poll id="poll" interval="2" process="@this" update="wallet" global="false"/>
-                    <!-- Without a handler of its own PrimeFaces leaves the board for the error page when a request fails. -->
-                    <p:ajaxExceptionHandler id="trouble" onexception="void 0;"/>
+                    <!-- Asks only while a bet is open, when the server says something may have changed. -->
+                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet :chip" global="false"
+                                     timeout="10000"/>
+                    <!-- For any request that fails, hangs or is answered with an error. Without a handler of its own PrimeFaces
+                         would leave the board for the error page of web.xml, even for a poll. -->
+                    <p:ajaxExceptionHandler id="trouble" onexception="PF('retryPoll').start();"/>
+                    <p:poll id="retry" widgetVar="retryPoll" interval="5" autoStart="false" process="@this" update="wallet :chip"
+                            global="false" async="true" timeout="10000"
+                            onstart="PF('retryPoll').stop(); return !document.hidden;"/>
                 </h:form>
                 </div>
                 <div id="promos">
@@ -169,17 +184,17 @@
                         <h:form id="promo">
                             <div class="offers">
                                 <p:commandButton id="welcome" value="#{msg['promo.welcome']} +#{promotions.welcomeAmount}"
-                                                 action="#{promotions.welcome}" process="@this" update=":messages :account:wallet"
+                                                 action="#{promotions.welcome}" process="@this" update=":messages :account:wallet :chip"
                                                  styleClass="p-button-outlined p-button-sm"/>
                                 <p:commandButton id="daily" value="#{msg['promo.daily']} +#{promotions.dailyAmount}"
-                                                 action="#{promotions.daily}" process="@this" update=":messages :account:wallet"
+                                                 action="#{promotions.daily}" process="@this" update=":messages :account:wallet :chip"
                                                  styleClass="p-button-outlined p-button-sm"/>
                             </div>
                             <div class="coupon">
                                 <p:outputLabel for="code" value="#{msg['promo.coupon']}"/>
                                 <p:inputText id="code" value="#{promotions.code}" maxlength="40" autocomplete="off"/>
                                 <p:commandButton id="redeem" value="#{msg['promo.redeem']}" action="#{promotions.coupon}"
-                                                 process="@this code" update=":messages :account:wallet"
+                                                 process="@this code" update=":messages :account:wallet :chip"
                                                  styleClass="p-button-sm"/>
                             </div>
                             <p:message id="codeMessage" for="code" display="text"/>
@@ -191,7 +206,7 @@
                                     <li>
                                         <span>#{msg['promo.prize.'.concat(prize.code)]} +#{prize.amount}</span>
                                         <p:commandButton id="claim" value="#{msg['promo.claim']}" action="#{promotions.prize(prize.code)}"
-                                                         process="@this" update=":messages :account:wallet"
+                                                         process="@this" update=":messages :account:wallet :chip"
                                                          styleClass="p-button-outlined p-button-sm"/>
                                     </li>
                                 </ui:repeat>

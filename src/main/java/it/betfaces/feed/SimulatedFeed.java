@@ -83,6 +83,22 @@ public final class SimulatedFeed implements OddsFeed {
     }
 
     /**
+     * A football or basketball match ends on time. A tennis match ends when somebody has won it, so the
+     * answer is the time the fewest games still needed would take: the real end stays unknown.
+     */
+    @Override
+    public Optional<Instant> earliestEnd(String id, Instant at) {
+        return match(id, at).filter(match -> !match.finished()).map(match -> {
+            long round = Long.parseLong(match.id().substring(match.id().indexOf('-') + 1));
+            long start = round * CYCLE_SECONDS - offset(match.slot());
+            long length = match.sport() == Sport.TENNIS
+                    ? (long) (match.minute() + Tennis.gamesLeft(match)) * Tennis.SECONDS_PER_GAME
+                    : (long) FULL_TIME * SECONDS_PER_MINUTE;
+            return Instant.ofEpochSecond(start + length);
+        });
+    }
+
+    /**
      * The matches of each sport start staggered over the whole cycle, so that no sport is ever all at
      * the same point, or all over at once.
      */

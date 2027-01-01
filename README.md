@@ -40,6 +40,31 @@ quote migliori vengono accettate in automatico, se non si toglie la spunta. C'è
 e ci sono le puntate rapide. Chi non riceve gli aggiornamenti (WebSocket bloccato dalla rete, o
 nodo con già 5.000 collegati) vede le quote ma non può giocare.
 
+## Traffico
+
+La pagina ha un solo WebSocket (`/ws/odds`) e dice al server quali partite vuole: le righe visibili
+(o quasi), mentre la scheda è in primo piano, e quelle in schedina. Il messaggio è
+`{"slots":[0,1,7]}`, dove lo slot è il posto sul tabellone: la partita che lo occupa dopo arriva da
+sé. Ogni secondo arrivano, delle partite chieste, solo i campi cambiati (un messaggio vuoto se nulla è
+cambiato); nomi ed etichette viaggiano solo con la partita intera: appena chiesta, quando un'altra prende
+il suo posto, ogni 10 secondi e a chi ha saltato un invio. A un client lento non si accoda nulla: riceve
+l'ultimo stato al primo invio possibile. I messaggi sono numerati per connessione: se ne manca uno la
+pagina blocca le quote e manda `resync`. Con la scheda nascosta la connessione viene chiusa, e al
+ritorno riaperta; se cade si riprova con attese esponenziali e casuali. Nessuno dei tre runtime negozia
+`permessage-deflate` per questo endpoint. Una riga appena comparsa non offre
+quote finché la sua partita non è arrivata, e la schedina resta bloccata allo stesso modo. Il server
+tiene l'elenco solo sulla connessione e chiude chi manda messaggi non validi, troppo lunghi, partite
+sconosciute o più di 6 cambi al secondo (20 di fila).
+
+Il saldo non viene chiesto a intervalli fissi, e le partite delle giocate aperte non vengono seguite.
+Il portafoglio disegna un `p:poll` solo se c'è una giocata aperta, con un intervallo calcolato dal
+server: poco dopo l'accettazione se è in attesa, altrimenti poco dopo la fine della prima partita ancora
+in corso (per il tennis, che non ha una durata fissa, il primo momento in cui può finire, calcolabile dal
+punteggio e senza rivelare come andrà), con un piccolo ritardo casuale. In più: una richiesta al ritorno
+sulla scheda, e ripetizioni ogni 5 secondi, una alla volta, finché una risposta manca, è un errore o non
+arriva entro 10 secondi (15 per una giocata). Con la scheda
+nascosta non parte nulla. Il saldo in alto si aggiorna insieme al portafoglio, con gli stessi `update`.
+
 ## Runtime
 
 Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.

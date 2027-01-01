@@ -3,15 +3,16 @@ package it.betfaces.web;
 import jakarta.inject.Inject;
 import jakarta.websocket.OnClose;
 import jakarta.websocket.OnError;
+import jakarta.websocket.OnMessage;
 import jakarta.websocket.OnOpen;
 import jakarta.websocket.Session;
 import jakarta.websocket.server.ServerEndpoint;
 
 /**
- * Public odds push. The connection carries no node-specific identifier and needs no prior page from
- * this node: any node can accept it, which is why {@code o:socket} is not used here. The data is the
- * same for everybody and messages from clients are never read (most runtimes close the connection, Quarkus ignores
- * small ones), so there is nothing to authorise.
+ * Public odds push. A client says which match slots it wants, and receives only those. The connection
+ * carries no node-specific identifier and needs no prior page from this node: any node can accept it,
+ * which is why {@code o:socket} is not used here. The data is the same for everybody, so there is
+ * nothing to authorise; what a client sends is checked strictly and kept only with its connection.
  */
 @ServerEndpoint("/ws/odds")
 public class OddsSocket {
@@ -22,6 +23,18 @@ public class OddsSocket {
     @OnOpen
     public void open(Session session) {
         broadcaster.add(session);
+    }
+
+    /** In pieces, as they arrive: asked for a whole message, Quarkus puts one together without any limit. */
+    @OnMessage
+    public void message(String piece, boolean last, Session session) {
+        broadcaster.subscribe(session, piece, last);
+    }
+
+    /** Nothing binary is ever expected. */
+    @OnMessage
+    public void binary(byte[] piece, boolean last, Session session) {
+        broadcaster.refuse(session, "Text only");
     }
 
     @OnClose

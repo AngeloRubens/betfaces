@@ -37,6 +37,13 @@
     var MAX_PAYOUT = 100000;
     // The server pushes every second: past this, the prices on the page cannot be trusted.
     var STALE_AFTER = 5000;
+    // The server sends only the match slots asked for: those on screen and those of the slip.
+    var socket = null;
+    var subscribed = null; // what was last asked on this connection
+    var ready = {}; // slots whose current match has arrived since they were asked for
+    var visible = {};
+    var MAX_SLOTS = 64; // the server refuses a longer list
+    var observed = false;
     var lastPush = 0;
     var SENT = "betfaces.sent";
     // What each key was sent with: kept like the slip, for the answer that never arrives.
@@ -80,8 +87,20 @@
         return row ? row.querySelector('button.price[data-selection="' + CSS.escape(pick.selection) + '"]') : null;
     }
 
-    function connected() {
-        return Date.now() - lastPush < STALE_AFTER;
+    /** The slot of a match: its id starts with it. Null for an id that is on no row. */
+    function slotOf(matchId) {
+        var slot = String(matchId).split("-")[0];
+        return /^\d+$/.test(slot) && board.querySelector('tr[data-slot="' + slot + '"]') ? slot : null;
+    }
+
+    /** Milliseconds passed; large, not negative, if the computer's clock was put back meanwhile. */
+    function since(then) {
+        return Math.abs(Date.now() - then);
+    }
+
+    /** Whether the price of a slot can be trusted: its match has arrived, and the server still speaks. */
+    function live(slot) {
+        return Boolean(ready[slot]) && since(lastPush) < STALE_AFTER;
     }
 
     /** What is wrong with one pick, or null. A better price may be taken on the way. */
@@ -110,7 +129,10 @@
         if (!slip) {
             return result;
         }
-        if (!connected()) {
+        if (slip.picks.some(function (pick) {
+            var slot = slotOf(pick.matchId);
+            return slot !== null && !live(slot);
+        })) {
             result.blocked = true;
             result.notes.push(text("slip-stale"));
             return result;
@@ -135,8 +157,9 @@
     }
 
     function stake() {
-        // The widget writes thousands with a separator.
-        return parseInt(field("slip:stake_input").value.replace(/[^\d-]/g, ""), 10) || 0;
+        // The widget knows its number, whatever separators it shows; before it is built there is none.
+        var widget = PrimeFaces.widgets.stakeInput;
+        return widget ? parseInt(widget.getValue(), 10) || 0 : 0;
     }
 
     /** Exact product of the odds, as the server computes it. */
@@ -191,6 +214,9 @@
     }
 
     function render() {
+        if (loaded) {
+            follow();
+        }
         board.querySelectorAll("button.picked").forEach(function (button) {
             button.classList.remove("picked");
         });
@@ -225,13 +251,19 @@
         var play = field("slip:place");
         play.classList.toggle("blocked", state.blocked);
         play.setAttribute("aria-disabled", String(state.blocked));
-        board.dataset.live = String(connected());
+        board.dataset.live = String(observed && since(lastPush) < STALE_AFTER && wanted().every(live));
+        // No price is offered for a row whose current match has not arrived.
+        board.querySelectorAll("tr[data-slot]").forEach(function (row) {
+            var stale = !live(row.dataset.slot);
+            var was = row.classList.contains("stale");
+            row.classList.toggle("stale", stale);
+            if (stale || was) {
+                row.querySelectorAll("button.price").forEach(function (button) {
+                    button.disabled = stale || !button.dataset.odds;
+                });
+            }
+        });
         field("slipCount").textContent = picks.length;
-        var balance = document.querySelector("#account .balance");
-        if (balance) {
-            write(field("chip"), balance.dataset.title);
-            field("chip").hidden = false;
-        }
     }
 
     function keepStake() {
@@ -421,33 +453,50 @@
         }
     }
 
+    /** Puts a match on its row. A whole one carries the names; otherwise only what moved is there. */
     function apply(match) {
         var row = board.querySelector('tr[data-slot="' + match.slot + '"]');
-        if (!row) {
+        // What moved in a match means nothing on the row of another: its whole is on the way.
+        if (!row || match.home === undefined && row.dataset.id !== match.id) {
             return;
         }
         row.dataset.id = match.id;
-        row.dataset.finished = String(match.finished);
-        row.querySelector(".minute").textContent = match.clock !== undefined ? match.clock : match.minute;
-        row.dataset.names = match.home + " - " + match.away;
-        row.querySelector(".name.home").textContent = match.home;
-        row.querySelector(".name.away").textContent = match.away;
-        crest(row.querySelector(".crest.home"), match.home);
-        crest(row.querySelector(".crest.away"), match.away);
-        row.querySelector(".points").textContent = match.score;
-        row.querySelector(".detail").textContent = match.detail || "";
-        row.querySelectorAll(".line").forEach(function (line) {
-            if (match.line !== undefined) {
-                line.textContent = match.line + ".5";
-            }
-        });
-        row.classList.toggle("suspended", match.suspended);
+        if (match.home !== undefined) {
+            row.dataset.names = match.home + " - " + match.away;
+            row.querySelector(".name.home").textContent = match.home;
+            row.querySelector(".name.away").textContent = match.away;
+            crest(row.querySelector(".crest.home"), match.home);
+            crest(row.querySelector(".crest.away"), match.away);
+            row.querySelectorAll(".line").forEach(function (line) {
+                if (match.line !== undefined) {
+                    line.textContent = match.line + ".5";
+                }
+            });
+        }
+        if (match.finished !== undefined) {
+            row.dataset.finished = String(match.finished);
+        }
+        if (match.clock !== undefined) {
+            row.querySelector(".minute").textContent = match.clock;
+        }
+        if (match.score !== undefined) {
+            row.querySelector(".points").textContent = match.score;
+        }
+        if (match.detail !== undefined) {
+            row.querySelector(".detail").textContent = match.detail;
+        }
+        if (match.suspended !== undefined) {
+            row.classList.toggle("suspended", match.suspended);
+        }
         row.querySelectorAll("button.price").forEach(function (button) {
-            var next = match.odds[button.dataset.selection];
-            var previous = Number(button.dataset.odds);
             if (match.labels) {
                 button.dataset.label = match.labels[button.dataset.selection];
             }
+            if (!match.odds) {
+                return;
+            }
+            var next = match.odds[button.dataset.selection];
+            var previous = Number(button.dataset.odds);
             button.disabled = !next;
             button.textContent = price(next);
             button.classList.remove("up", "down");
@@ -459,41 +508,145 @@
         });
     }
 
-    var delay = 1000;
+    /** The slots to receive: the slip's matches, and the rows in or near sight. */
+    function wanted() {
+        var slots = new Set((slip ? slip.picks : []).map(function (pick) {
+            return slotOf(pick.matchId);
+        }).concat(Object.keys(visible)).filter(function (slot) {
+            return slot !== null;
+        }).map(Number));
+        return Array.from(slots).slice(0, MAX_SLOTS).sort(function (a, b) {
+            return a - b;
+        });
+    }
+
+    var sending = null;
+
+    /** Asks for what is wanted now, a moment later: scrolling changes it many times in a row. */
+    function follow() {
+        if (sending === null) {
+            sending = setTimeout(subscribe, 200);
+        }
+    }
+
+    function subscribe() {
+        sending = null;
+        if (!socket || socket.readyState !== 1) {
+            return;
+        }
+        var next = wanted();
+        var list = next.join();
+        if (list === subscribed) {
+            return;
+        }
+        subscribed = list;
+        Object.keys(ready).forEach(function (slot) {
+            if (next.indexOf(Number(slot)) < 0) {
+                delete ready[slot]; // no longer received: what is on the row will age
+            }
+        });
+        socket.send('{"slots":[' + list + "]}");
+    }
+
+    var expected = 1; // the number of the next message on this connection
     // A connection can die without a close event: after this long without a message, open another.
     var SILENT_AFTER = 10000;
-    var current = null;
+    var delay = 1000;
     var heard = 0;
 
+    /** One connection while the tab is shown, none while it is hidden. */
     function connect() {
+        if (socket || document.hidden) {
+            return;
+        }
         var scheme = location.protocol === "https:" ? "wss://" : "ws://";
-        var socket = new WebSocket(scheme + location.host + board.dataset.socket);
-        current = socket;
+        var mine = new WebSocket(scheme + location.host + board.dataset.socket);
+        socket = mine;
+        subscribed = null;
+        expected = 1;
         heard = Date.now();
-        socket.onmessage = function (event) {
-            if (socket !== current) {
+        mine.onopen = function () {
+            if (socket === mine) {
+                subscribe();
+            }
+        };
+        mine.onmessage = function (event) {
+            if (socket !== mine) {
                 return;
             }
             delay = 1000;
             lastPush = heard = Date.now();
-            JSON.parse(event.data).forEach(apply);
+            var message = JSON.parse(event.data);
+            if (message.seq !== undefined) {
+                if (message.seq > expected) {
+                    // Something was lost: no row can be trusted until it has arrived again, whole.
+                    ready = {};
+                    mine.send("resync");
+                }
+                expected = message.seq + 1;
+            }
+            var asked = subscribed ? subscribed.split(",") : [];
+            message.matches.forEach(function (match) {
+                apply(match);
+                if (match.home !== undefined && asked.indexOf(String(match.slot)) >= 0) {
+                    ready[match.slot] = true;
+                }
+            });
             render();
         };
-        socket.onclose = function () {
-            if (socket === current) {
+        mine.onclose = function () {
+            if (socket === mine) {
                 reconnect();
             }
         };
     }
 
-    function reconnect() {
-        current = null;
+    function drop() {
+        socket = null;
+        ready = {};
         lastPush = 0;
         render();
-        // Any node will do, so just try again, more slowly each time.
-        setTimeout(connect, delay + Math.random() * 500);
+    }
+
+    var retry = null;
+
+    function reconnect() {
+        drop();
+        // Any node will do, so just try again: more slowly each time, and not all clients together.
+        retry = setTimeout(connect, delay * (0.5 + Math.random()));
         delay = Math.min(delay * 2, 15000);
     }
+
+    var rows = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+                visible[entry.target.dataset.slot] = true;
+            } else {
+                delete visible[entry.target.dataset.slot];
+            }
+        });
+        observed = true;
+        render();
+    }, {rootMargin: "200px"});
+    board.querySelectorAll("tr[data-slot]").forEach(function (row) {
+        rows.observe(row);
+    });
+
+    // A hidden tab shows nothing: it has no connection, and its polls do not start (see the page).
+    document.addEventListener("visibilitychange", function () {
+        clearTimeout(retry);
+        if (document.hidden) {
+            var idle = socket;
+            if (idle) {
+                drop();
+                idle.close();
+            }
+        } else {
+            delay = 1000;
+            connect();
+            betfacesWallet(); // once, for whatever happened meanwhile
+        }
+    });
 
     // Ticked unless the player unticked it: without it almost every slip stops to ask.
     field("slip:higher").checked = stored(function () {
@@ -512,6 +665,11 @@
         loaded = true; // before this, settling would miss the slip still to be restored
         var kept = slip && slip.stake;
         render();
+        // Every answer that carries the wallet, whoever asked, may settle a bet of the slip's.
+        $(document).on("pfAjaxComplete", function () {
+            settleSent();
+            render();
+        });
         $(function () { // PrimeFaces builds its widgets in ready callbacks, which may run after load
             if (kept) {
                 PF("stakeInput").setValue(kept);
@@ -522,8 +680,8 @@
     // Notices a silent connection too: nothing else would call render() then.
     setInterval(function () {
         settleSent();
-        if (current && Date.now() - heard > SILENT_AFTER) {
-            var dead = current;
+        if (socket && since(heard) > SILENT_AFTER) {
+            var dead = socket;
             reconnect();
             dead.close();
         }

@@ -169,7 +169,7 @@ class FilterAndSocketTest {
             return name.equals("hashCode") ? 1 : null;
         });
         new OddsBroadcaster().add(session);
-        assertEquals(List.of("setMaxTextMessageBufferSize 128", "setMaxBinaryMessageBufferSize 128",
+        assertEquals(List.of("setMaxTextMessageBufferSize 512", "setMaxBinaryMessageBufferSize 512",
                 "setSendTimeout 5000"), limits);
     }
 

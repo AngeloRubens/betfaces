@@ -41,6 +41,8 @@ jobs:
           python3 -m venv target/venv
           target/venv/bin/pip install -q selenium
           target/venv/bin/python -I scripts/browser.py
+      - name: Measure the traffic of one player
+        run: target/venv/bin/python -I scripts/probe.py
       - name: Stop and collect logs
         if: always()
         run: scripts/${{ matrix.runtime }}.sh stop
