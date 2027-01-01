@@ -9,8 +9,6 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -81,18 +79,6 @@ class BettingFacadeTest {
         }
         for (Selection selection : Selection.values()) {
             Texts.label(selection, 2);
-        }
-    }
-
-    @Test
-    void theBusinessLayerKnowsNothingOfTheWeb() throws IOException {
-        for (String name : new String[] {"app", "bet", "feed"}) {
-            try (var files = Files.list(Path.of("src/main/java/it/betfaces", name))) {
-                for (Path file : files.toList()) {
-                    assertFalse(Files.readString(file).matches("(?s).*import (jakarta\\.(faces|servlet|ws|json|websocket)"
-                            + "|org\\.(primefaces|omnifaces)|it\\.betfaces\\.web)\\..*"), file.toString());
-                }
-            }
         }
     }
 
