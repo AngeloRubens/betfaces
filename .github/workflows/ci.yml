@@ -43,6 +43,8 @@ jobs:
           target/venv/bin/python -I scripts/browser.py
       - name: Measure the traffic of one player
         run: target/venv/bin/python -I scripts/probe.py
+      - name: Weigh a first visit, and picture the page
+        run: target/venv/bin/python -I scripts/weight.py
       - name: Stop and collect logs
         if: always()
         run: scripts/${{ matrix.runtime }}.sh stop
@@ -79,6 +81,7 @@ jobs:
             promotions.png
             slip.png
             accumulator.png
+            shot-*.png
             target/betfaces.war
             target/primefaces-tokens.zip
             design/betfaces.tokens.json
