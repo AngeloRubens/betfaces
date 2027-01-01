@@ -102,15 +102,15 @@ Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
 - Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `BETFACES_SECRET`.
 - Feed simulato calcolato da seme e orologio: ogni nodo ottiene le stesse partite senza parlarsi.
 - Quote in push da un endpoint Jakarta WebSocket senza identificativi legati al nodo.
-- Schedina nel browser; il server ricontrolla la quota e la ricontrolla dopo 4 secondi di attesa: passa
-  se la quota si è mossa al massimo del 5%.
+- Le scelte della schedina restano nel browser, prezzi e totali li calcola il server; alla giocata la quota
+  è controllata subito e di nuovo dopo 4 secondi di attesa: passa se si è mossa al massimo del 5%.
 - Saldo e giocate dietro l'interfaccia `BetStore`, con operazioni atomiche e chiave di idempotenza.
 
 ## Strati e punti d'ingresso
 
-Le regole stanno in classi Java senza tipi web (`feed`, `bet`) e dietro un'unica facciata,
-`it.betfaces.app.BettingFacade`: riceve l'id del giocatore e record serializzabili, risponde con codici
-di esito. La pagina Faces e l'API JSON (`ApiResource`) la usano entrambe e si limitano ad adattare;
+Le regole stanno in classi Java senza tipi web (`domain`, `application`) e dietro un'unica facciata,
+`it.betfaces.application.BettingFacade`: riceve l'id del giocatore e record serializzabili, risponde con codici
+di esito. La pagina Faces, l'API JSON (`ApiResource`) e il socket la usano e si limitano ad adattare;
 validazioni e testi sono in un posto solo. I testi (nome dell'applicazione compreso) stanno nel
 resource bundle `src/main/resources/it/betfaces/messages.properties`: la pagina lo legge come `#{msg}`, lo
 script li riceve come attributi `data-`, i test leggono lo stesso file. L'interfaccia non ha annotazioni
@@ -175,7 +175,13 @@ scripts/glassfish.sh stop
 ```
 
 Variabili: `BETFACES_SECRET` (almeno 32 byte), `BETFACES_SEED`, `BETFACES_MATCHES` (partite di calcio,
-12 di norma; tennis e basket ne hanno 8).
+12 di norma; tennis e basket ne hanno 8), `BETFACES_MAX_CLIENTS` (socket per nodo, 5.000 di norma),
+`BETFACES_MAX_ACCOUNTS` (account in memoria, 10.000 di norma), `BETFACES_STATS` (`true` solo per le prove di
+carico: scrive nel log la durata dei giri di invio e marca i messaggi con l'ora).
+
+La prova di carico è in `.github/workflows/load.yml` (a mano, o con un push su un ramo `check/load*`):
+generatore e server girano sullo stesso runner, quindi i numeri servono a confrontare due versioni, non a
+dire quanto regge un server.
 
 ### In un Codespace
 
