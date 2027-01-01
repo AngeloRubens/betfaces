@@ -56,8 +56,9 @@ final class BoardJson {
     }
 
     /** A message around matches already written; {@code full} when it holds all a client asked for. */
-    static String message(long seq, boolean full, List<String> matches) {
-        return "{\"seq\":" + seq + ",\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]}";
+    static String message(long seq, boolean full, List<String> matches, String slip) {
+        return "{\"seq\":" + seq + ",\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]"
+                + (slip == null ? "" : ",\"slip\":" + slip) + "}";
     }
 
     private static JsonObjectBuilder object(Match match) {

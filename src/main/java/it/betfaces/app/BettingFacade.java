@@ -1,6 +1,8 @@
 package it.betfaces.app;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import it.betfaces.feed.Match;
 
@@ -18,6 +20,13 @@ public interface BettingFacade {
     Wallet wallet(String player);
 
     PlaceResult place(String player, PlaceBet request);
+
+    /**
+     * What a slip would be at this instant; it changes nothing and concerns no player.
+     *
+     * @param known matches already looked up at this instant, to share among many slips; others are added
+     */
+    SlipQuote quote(SlipRequest slip, Map<String, Match> known, Instant at);
 
     /** The rewards on offer, marked with those this player has had. */
     List<Promotion> promotions(String player);

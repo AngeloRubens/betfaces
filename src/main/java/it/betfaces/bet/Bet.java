@@ -40,19 +40,33 @@ public record Bet(String key, List<Leg> legs, long stake, Instant acceptAt, Stat
 
     /** The total odds in hundredths, rounded down. */
     public long odds() {
-        return product().divide(BigInteger.valueOf(100).pow(legs.size() - 1)).longValueExact();
+        return total(prices());
     }
 
     /** Whole tokens, rounded down once, on the exact product. */
     public long payout() {
-        return product().multiply(BigInteger.valueOf(stake))
-                .divide(BigInteger.valueOf(100).pow(legs.size()))
+        return payout(prices(), stake);
+    }
+
+    private List<Integer> prices() {
+        return legs.stream().map(Leg::odds).toList();
+    }
+
+    /** The odds of several prices together, in hundredths, rounded down. */
+    public static long total(List<Integer> prices) {
+        return product(prices).divide(BigInteger.valueOf(100).pow(Math.max(0, prices.size() - 1))).longValueExact();
+    }
+
+    /** What a stake at these prices pays, capped at {@link #MAX_PAYOUT}. */
+    public static long payout(List<Integer> prices, long stake) {
+        return product(prices).multiply(BigInteger.valueOf(stake))
+                .divide(BigInteger.valueOf(100).pow(prices.size()))
                 .min(BigInteger.valueOf(MAX_PAYOUT))
                 .longValueExact();
     }
 
-    private BigInteger product() {
-        return legs.stream().map(leg -> BigInteger.valueOf(leg.odds())).reduce(BigInteger.ONE, BigInteger::multiply);
+    private static BigInteger product(List<Integer> prices) {
+        return prices.stream().map(BigInteger::valueOf).reduce(BigInteger.ONE, BigInteger::multiply);
     }
 
     Bet withStatus(Status newStatus) {

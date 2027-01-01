@@ -73,7 +73,7 @@ public final class BettingService {
                 return Result.MARKET_CLOSED;
             }
             int current = match.odds().get(pick.selection());
-            changed |= current != pick.odds() && !(takeHigher && current > pick.odds());
+            changed |= !takes(current, pick.odds(), takeHigher);
             legs.add(new Leg(match.id(), match.home() + " - " + match.away(), pick.selection(), current, match.line()));
         }
         // Never two on the same match: their outcomes are linked. Compared on the feed's own ids,
@@ -92,6 +92,11 @@ public final class BettingService {
             case TOO_MANY_OPEN -> Result.TOO_MANY_OPEN;
             case STORE_FULL -> Result.STORE_FULL;
         };
+    }
+
+    /** Whether a bet asked at {@code seen} may be struck at {@code current}: the one rule for quoting and placing. */
+    public static boolean takes(int current, int seen, boolean takeHigher) {
+        return current == seen || takeHigher && current > seen;
     }
 
     /** At least one pick, and not too many. */

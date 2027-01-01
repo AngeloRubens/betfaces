@@ -27,7 +27,7 @@ public class Assets {
     @PostConstruct
     void init() {
         CRC32 sum = new CRC32();
-        List.of("app/app.js", "app/app.css", "app/tokens.css").forEach(name -> add(sum, name));
+        List.of("app/live.js", "app/slip.js", "app/app.css", "app/tokens.css").forEach(name -> add(sum, name));
         SimulatedFeed.cities().forEach(city -> add(sum, "crests/" + city.toLowerCase(Locale.ROOT) + ".svg"));
         version = Long.toHexString(sum.getValue());
     }

@@ -39,12 +39,16 @@
         </header>
         <p class="demo">#{msg['demo.notice']}</p>
         <main class="layout">
-            <nav class="sports" aria-label="#{msg['nav.sports']}">
-                <button type="button" data-sport="all" aria-pressed="true"><svg><use href="#i-all"/></svg>#{msg['sport.all']}</button>
-                <ui:repeat id="sportList" value="#{board.sports}" var="sport">
-                    <button type="button" data-sport="#{sport}" aria-pressed="false"><svg><use href="#i-#{sport}"/></svg>#{msg['sport.'.concat(sport)]}</button>
-                </ui:repeat>
-            </nav>
+            <!-- Nothing is submitted: the choice only hides leagues, in the browser. -->
+            <h:form id="filter" styleClass="filter">
+                <p:selectOneButton id="sports" widgetVar="sports" styleClass="sports" value="#{'all'}" unselectable="false"
+                                   aria-label="#{msg['nav.sports']}">
+                    <f:selectItem itemValue="all" itemEscaped="false"
+                                  itemLabel="&lt;svg&gt;&lt;use href='#i-all'/&gt;&lt;/svg&gt;#{msg['sport.all']}"/>
+                    <f:selectItems value="#{board.sports}" var="sport" itemValue="#{sport}" itemLabelEscaped="false"
+                                   itemLabel="&lt;svg&gt;&lt;use href='#i-#{sport}'/&gt;&lt;/svg&gt;#{msg['sport.'.concat(sport)]}"/>
+                </p:selectOneButton>
+            </h:form>
             <section id="events">
                 <div id="board" data-socket="#{request.contextPath}/ws/odds">
                     <ui:repeat id="groups" value="#{board.groups}" var="g">
@@ -133,11 +137,11 @@
                                              oncomplete="if (args &amp;&amp; args.placed) { betfacesClear(args.placed); }"/>
                         </div>
                         <p:message id="stakeMessage" for="stake" display="text"/>
-                        <label class="higher">
-                            <h:selectBooleanCheckbox id="higher" value="#{betSlip.takeHigher}"/>
+                        <div class="higher">
+                            <p:selectBooleanCheckbox id="higher" widgetVar="higher" value="#{betSlip.takeHigher}"
+                                                     itemLabel="#{msg['slip.takeHigher']}"/>
                             <h:message id="higherMessage" for="higher"/>
-                            #{msg['slip.takeHigher']}
-                        </label>
+                        </div>
                     </h:form>
                 </p:card>
                 </div>
@@ -225,17 +229,11 @@
         <div id="texts" hidden="hidden"
              data-slip-empty="#{msg['slip.empty']}"
              data-slip-remove="#{msg['slip.remove']}"
-             data-slip-finished="#{msg['slip.finished']}"
-             data-slip-suspended="#{msg['slip.suspended']}"
-             data-slip-up="#{msg['slip.up']}"
-             data-slip-changed="#{msg['slip.changed']}"
              data-slip-stale="#{msg['slip.stale']}"
              data-slip-full="#{msg['slip.full']}"
-             data-slip-accumulator="#{msg['slip.accumulator']}"
-             data-slip-win="#{msg['slip.win']}"
-             data-slip-win-max="#{msg['slip.winMax']}"
              data-wallet-loading="#{msg['wallet.loading']}"></div>
-        <h:outputScript library="app" name="app.js" target="body"/>
+        <h:outputScript library="app" name="live.js" target="body"/>
+        <h:outputScript library="app" name="slip.js" target="body"/>
     </h:body>
 </f:view>
 </html>

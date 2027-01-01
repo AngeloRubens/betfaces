@@ -172,6 +172,24 @@ def channel_checks():
     assert any(m["full"] for m in messages[1:]), "no periodic snapshot"
     moved = [match for m in messages if not m["full"] for match in m["matches"] if "home" not in match]
     assert moved and all("labels" not in match for match in moved), "names are sent again: %s" % moved[:2]
+    # The slip goes the same way: any node prices it, by the rules that judge the bet.
+    entry = next(match for match in first["matches"] if match["odds"])
+    choice = next(iter(entry["odds"]))
+
+    def slip(revision, agreed, higher):
+        return json.dumps({"slip": {"rev": revision, "higher": higher, "stake": 10, "picks": [
+            {"match": entry["id"], "selection": choice, "agreed": agreed}]}}, separators=(",", ":"))
+
+    said = []
+    for node_channel in (channel, Channel(B)):
+        node_channel.send(slip(7, 1, True))
+        said.append(node_channel.until(lambda m: "slip" in m)["slip"])
+    assert all(s["rev"] == 7 and not s["blocked"] and s["lines"][0]["odds"] > 1 and s["win"] for s in said), said
+    channel.send(slip(8, 999999, False))
+    answer = channel.until(lambda m: "slip" in m and m["slip"]["rev"] == 8, 3)["slip"]
+    assert answer["blocked"] and answer["acceptable"], answer
+    channel.send('{"slip":{"rev":9,"higher":true,"stake":10,"picks":[]}}')
+    channel.until(lambda m: "slip" in m and m["slip"]["rev"] == 9, 3)
     channel.subscribe([0, 20])
     added = channel.until(lambda m: whole(m, 20))
     later = [channel.receive() for _ in range(3)]

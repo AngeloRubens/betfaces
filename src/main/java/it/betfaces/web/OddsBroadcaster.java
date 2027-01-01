@@ -24,6 +24,7 @@ import jakarta.inject.Inject;
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.Session;
 
+import it.betfaces.app.BettingFacade;
 import it.betfaces.feed.Match;
 import it.betfaces.feed.OddsFeed;
 
@@ -60,6 +61,8 @@ public class OddsBroadcaster {
 
     @Inject
     private OddsFeed feed;
+    @Inject
+    private BettingFacade betting;
 
     /**
      * A plain thread, not a managed executor: the tick only reads computed data and needs no container
@@ -104,6 +107,20 @@ public class OddsBroadcaster {
         if (refusal != null) {
             refuse(session, refusal);
         }
+        else if (subscription.waiting() && busy.putIfAbsent(session, System.nanoTime()) == null) {
+            // Answered at once, not a second later; if a send is under way the next tick answers.
+            try {
+                String news = news(subscription, new HashMap<>(), Instant.now());
+                session.getAsyncRemote().sendText(
+                        BoardJson.message(subscription.number(), false, List.of(), news),
+                        result -> sent(session, result.isOK()));
+            }
+            catch (RuntimeException e) {
+                behind.add(session);
+                busy.remove(session);
+                Logger.getLogger(OddsBroadcaster.class.getName()).log(Level.WARNING, "Quote failed", e);
+            }
+        }
     }
 
     void refuse(Session session, String reason) {
@@ -117,6 +134,12 @@ public class OddsBroadcaster {
         busy.remove(session);
     }
 
+    /** The quote of a client's slip, computed by the rules that will judge the bet. */
+    private String news(Subscription subscription, Map<String, Match> known, Instant at) {
+        return subscription.news(slip -> SlipJson.write(slip.revision(), betting.quote(slip.request(), known, at),
+                slip.request().stake()));
+    }
+
     private void tick() {
         long begun = System.nanoTime();
         long stamp = System.currentTimeMillis();
@@ -128,7 +151,10 @@ public class OddsBroadcaster {
             Map<Integer, String> whole = new HashMap<>();
             Map<Integer, String> moved = new HashMap<>();
             BitSet changed = new BitSet();
-            for (Match match : feed.matches(Instant.now())) {
+            Instant at = Instant.now();
+            Map<String, Match> known = new HashMap<>();
+            for (Match match : feed.matches(at)) {
+                known.put(match.id(), match);
                 BoardJson.Written written = BoardJson.write(match);
                 whole.put(match.slot(), written.whole());
                 String news = written.since(previous.put(match.slot(), written));
@@ -155,7 +181,8 @@ public class OddsBroadcaster {
                     List<String> matches = new ArrayList<>();
                     due.whole().stream().forEach(slot -> matches.add(whole.get(slot)));
                     due.moved().stream().forEach(slot -> matches.add(moved.get(slot)));
-                    String message = BoardJson.message(due.seq(), due.full(), matches);
+                    String message = BoardJson.message(due.seq(), due.full(), matches,
+                            news(subscription, known, at));
                     if (STATS) {
                         message = "{\"t\":" + stamp + "," + message.substring(1);
                     }

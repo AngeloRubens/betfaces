@@ -1,0 +1,63 @@
+package it.betfaces.web;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.json.Json;
+import jakarta.json.JsonArrayBuilder;
+
+import it.betfaces.app.SlipQuote;
+import it.betfaces.app.Texts;
+import it.betfaces.bet.Bet;
+
+/** A quote as the page shows it: words from the bundle, numbers only where the page sends them back. */
+final class SlipJson {
+
+    private SlipJson() {
+    }
+
+    static String write(long revision, SlipQuote quote, long stake) {
+        JsonArrayBuilder lines = Json.createArrayBuilder();
+        List<String> notes = new ArrayList<>();
+        boolean blocked = false;
+        boolean acceptable = false;
+        for (SlipQuote.Line line : quote.lines()) {
+            lines.add(Json.createObjectBuilder()
+                    .add("match", line.pick().matchId())
+                    .add("selection", line.pick().selection().name())
+                    .add("text", Texts.get("slip.line", line.name(), Texts.price(line.odds())))
+                    .add("odds", line.odds())
+                    .add("current", line.current()));
+            blocked |= line.state().blocks();
+            acceptable |= line.state() == SlipQuote.State.CHANGED;
+            String note = note(line);
+            if (note != null) {
+                notes.add(quote.lines().size() > 1 ? line.name() + ": " + note : note);
+            }
+        }
+        String total = quote.lines().size() > 1
+                ? Texts.get("slip.accumulator", quote.lines().size(), Texts.price(quote.total())) : "";
+        String win = quote.payout() == 0 ? ""
+                : Texts.get(quote.payout() >= Bet.MAX_PAYOUT ? "slip.winMax" : "slip.win", quote.payout());
+        return Json.createObjectBuilder()
+                .add("rev", revision)
+                .add("blocked", blocked)
+                .add("acceptable", acceptable)
+                .add("lines", lines)
+                .add("notes", String.join(" ", notes))
+                .add("total", total)
+                .add("win", win)
+                .add("stake", stake)
+                .build().toString();
+    }
+
+    private static String note(SlipQuote.Line line) {
+        return switch (line.state()) {
+            case OK -> null;
+            case UP -> Texts.get("slip.up", Texts.price(line.pick().odds()), Texts.price(line.current()));
+            case CHANGED -> Texts.get("slip.changed", Texts.price(line.pick().odds()), Texts.price(line.current()));
+            case SUSPENDED -> Texts.get("slip.suspended");
+            case FINISHED -> Texts.get("slip.finished");
+        };
+    }
+}

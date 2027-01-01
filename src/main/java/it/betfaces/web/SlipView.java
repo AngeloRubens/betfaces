@@ -33,7 +33,8 @@ public class SlipView {
     private String key;
     private List<Pick> picks;
     private Integer stake = 10;
-    private boolean takeHigher;
+    /** Ticked unless the player unticked it, which the browser remembers. */
+    private boolean takeHigher = true;
 
     public void place() {
         PlaceResult result = betting.place((String) request.getAttribute(IdentityFilter.USER),

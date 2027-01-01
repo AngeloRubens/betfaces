@@ -9,10 +9,13 @@ import java.util.Map;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import it.betfaces.bet.Bet;
 import it.betfaces.bet.BettingService;
+import it.betfaces.bet.Pick;
 import it.betfaces.bet.Rewards;
 import it.betfaces.feed.Match;
 import it.betfaces.feed.OddsFeed;
+import it.betfaces.feed.Selection;
 
 /** The one implementation of {@link BettingFacade}: it holds no state of its own. */
 @ApplicationScoped
@@ -69,6 +72,31 @@ public class BettingFacadeImpl implements BettingFacade {
             case STORE_FULL -> Outcome.STORE_FULL;
         };
         return new PlaceResult(outcome, request.key());
+    }
+
+    @Override
+    public SlipQuote quote(SlipRequest slip, Map<String, Match> known, Instant at) {
+        List<SlipQuote.Line> lines = slip.picks().stream()
+                .map(pick -> line(pick, known.computeIfAbsent(pick.matchId(), id -> feed.match(id, at).orElse(null)),
+                        slip.takeHigher()))
+                .toList();
+        List<Integer> prices = lines.stream().map(SlipQuote.Line::odds).toList();
+        return new SlipQuote(lines, Bet.total(prices),
+                lines.isEmpty() || slip.stake() < 1 ? 0 : Bet.payout(prices, slip.stake()));
+    }
+
+    private static SlipQuote.Line line(Pick pick, Match match, boolean takeHigher) {
+        if (match == null) {
+            return new SlipQuote.Line(pick, Texts.label(pick.selection(), Selection.GOALS_LINE), 0,
+                    SlipQuote.State.FINISHED);
+        }
+        String name = match.home() + " - " + match.away() + " \u2014 " + Texts.label(pick.selection(), match.line());
+        int current = match.odds().getOrDefault(pick.selection(), 0);
+        SlipQuote.State state = match.finished() ? SlipQuote.State.FINISHED
+                : current == 0 ? SlipQuote.State.SUSPENDED
+                : !BettingService.takes(current, pick.odds(), takeHigher) ? SlipQuote.State.CHANGED
+                : current == pick.odds() ? SlipQuote.State.OK : SlipQuote.State.UP;
+        return new SlipQuote.Line(pick, name, current, state);
     }
 
     @Override

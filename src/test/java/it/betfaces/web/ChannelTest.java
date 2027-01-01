@@ -1,5 +1,7 @@
 package it.betfaces.web;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +25,7 @@ import jakarta.websocket.Session;
 
 import org.junit.jupiter.api.Test;
 
+import it.betfaces.app.BettingFacadeImpl;
 import it.betfaces.feed.Match;
 import it.betfaces.feed.OddsFeed;
 import it.betfaces.feed.Selection;
@@ -38,7 +41,7 @@ class ChannelTest {
         }
 
         @Override public Optional<Match> match(String id, Instant at) {
-            return Optional.empty();
+            return board.values().stream().filter(m -> m.id().equals(id)).findFirst();
         }
     };
 
@@ -115,6 +118,9 @@ class ChannelTest {
         Field field = OddsBroadcaster.class.getDeclaredField("feed");
         field.setAccessible(true);
         field.set(broadcaster, feed);
+        Field betting = OddsBroadcaster.class.getDeclaredField("betting");
+        betting.setAccessible(true);
+        betting.set(broadcaster, new BettingFacadeImpl(feed, null, null));
         Client client = new Client();
         broadcaster.add(client.session);
         if (slots != null) {
@@ -265,7 +271,7 @@ class ChannelTest {
     void tooManyMatchesOrTooLongAMessageClosesTheConnection() {
         String many = "0" + ",0".repeat(Subscription.MAX_SLOTS);
         assertEquals("Not a subscription", new Subscription(0).accept("{\"slots\":[" + many + "]}", 1000, 0));
-        assertEquals("Not a subscription", new Subscription(0).accept("x".repeat(Subscription.MAX_MESSAGE + 1), 1000, 0));
+        assertEquals("Too long", new Subscription(0).accept("x".repeat(Subscription.MAX_MESSAGE + 1), 1000, 0));
     }
 
     @Test
@@ -276,5 +282,84 @@ class ChannelTest {
         }
         assertEquals("Too many changes", subscription.accept("{\"slots\":[]}", 3, 0));
         assertEquals(null, subscription.accept("{\"slots\":[]}", 3, 1_000_000_000L));
+    }
+
+    private static String pick(String match, int agreed) {
+        return "{\"match\":\"" + match + "\",\"selection\":\"HOME\",\"agreed\":" + agreed + "}";
+    }
+
+    private static String slip(int revision, boolean higher, int stake, String... picks) {
+        return "{\"slip\":{\"rev\":" + revision + ",\"higher\":" + higher + ",\"stake\":" + stake + ",\"picks\":["
+                + String.join(",", picks) + "]}}";
+    }
+
+    private static JsonObject quote(Client client) {
+        return client.received.getLast().getJsonObject("slip");
+    }
+
+    @Test
+    void aSlipIsAnsweredAtOnceAndAgainOnlyWhenWhatItSaysChanges() throws Exception {
+        three();
+        Client client = join("");
+        tick();
+        broadcaster.subscribe(client.session, slip(1, false, 10, pick("0-1", 200), pick("1-1", 200)));
+        assertEquals(1, quote(client).getInt("rev"), "not answered at once");
+        assertFalse(quote(client).getBoolean("blocked"));
+        assertTrue(quote(client).getString("total").contains("4.00"), quote(client).toString());
+        assertTrue(quote(client).getString("win").contains("40"), quote(client).toString());
+        tick();
+        assertNull(client.received.getLast().get("slip"), "the same thing said twice");
+        put(0, 1, 250);
+        tick();
+        assertTrue(quote(client).getBoolean("blocked"), "a changed price was not noticed");
+        assertTrue(quote(client).getBoolean("acceptable"));
+        assertEquals(250, quote(client).getJsonArray("lines").getJsonObject(0).getInt("current"));
+        assertEquals(200, quote(client).getJsonArray("lines").getJsonObject(0).getInt("odds"));
+        broadcaster.subscribe(client.session, "resync");
+        tick();
+        assertNotNull(client.received.getLast().get("slip"), "lost with the gap, and not said again");
+        long expected = 1;
+        for (JsonObject message : client.received) {
+            assertEquals(expected++, message.getJsonNumber("seq").longValue());
+        }
+    }
+
+    @Test
+    void aHigherPriceIsTakenOnlyByAPlayerWhoSaidSoAndALowerOneNever() throws Exception {
+        three();
+        Client client = join("");
+        put(0, 1, 250);
+        broadcaster.subscribe(client.session, slip(1, true, 10, pick("0-1", 200)));
+        assertFalse(quote(client).getBoolean("blocked"));
+        assertEquals(250, quote(client).getJsonArray("lines").getJsonObject(0).getInt("odds"));
+        assertTrue(quote(client).getString("notes").contains("2.00"), quote(client).toString());
+        put(0, 1, 150);
+        tick();
+        assertTrue(quote(client).getBoolean("blocked"), "a lower price was taken");
+    }
+
+    @Test
+    void aSlipThatIsNotExactlyOneClosesTheConnection() throws Exception {
+        String[] nine = java.util.stream.IntStream.range(0, 9).mapToObj(i -> pick(i + "-1", 200)).toArray(String[]::new);
+        for (String message : new String[] {
+                slip(1, true, 10, pick("0-1", 200), pick("0-2", 200)).replace("0-2", "0-1"),
+                slip(1, true, 10, nine),
+                slip(1, true, 10, pick("0-1", 200)).replace("HOME", "NOBODY"),
+                slip(1, true, 10).replace("\"stake\":10", "\"stake\":-1"),
+                slip(1, true, 10) + " "}) {
+            assertNotNull(new Subscription(0).accept(message, 1000, 0), message);
+        }
+        String[] eight = java.util.Arrays.copyOf(nine, 8);
+        assertNull(new Subscription(0).accept(slip(1, true, 999_999, eight), 1000, 0));
+    }
+
+    @Test
+    void slipsHaveAnAllowanceOfTheirOwn() {
+        Subscription subscription = new Subscription(0);
+        for (int i = 0; i < Subscription.BURST; i++) {
+            assertNull(subscription.accept(slip(i, true, 10), 1000, 0));
+        }
+        assertNull(subscription.accept("{\"slots\":[]}", 1000, 0), "slips used up the subscriptions");
+        assertEquals("Too many changes", subscription.accept(slip(99, true, 10), 1000, 0));
     }
 }
