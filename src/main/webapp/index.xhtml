@@ -233,8 +233,8 @@
              data-slip-stale="#{msg['slip.stale']}"
              data-slip-full="#{msg['slip.full']}"
              data-wallet-loading="#{msg['wallet.loading']}"></div>
-        <h:outputScript library="app" name="live.js" target="body"/>
-        <h:outputScript library="app" name="slip.js" target="body"/>
+        <!-- ES modules and their import map, written as text: PrimeFaces' script mover must not merge them. -->
+        <h:outputText value="#{assets.modules}" escape="false"/>
     </h:body>
 </f:view>
 </html>
