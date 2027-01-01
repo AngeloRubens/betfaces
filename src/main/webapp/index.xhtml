@@ -42,6 +42,7 @@
             <!-- Nothing is submitted: the choice only hides leagues, in the browser. -->
             <h:form id="filter" styleClass="filter">
                 <p:selectOneButton id="sports" widgetVar="sports" styleClass="sports" value="#{'all'}" unselectable="false"
+                                   onchange="betfacesSport(this.getSelectedValue())"
                                    aria-label="#{msg['nav.sports']}">
                     <f:selectItem itemValue="all" itemEscaped="false"
                                   itemLabel="&lt;svg&gt;&lt;use href='#i-all'/&gt;&lt;/svg&gt;#{msg['sport.all']}"/>

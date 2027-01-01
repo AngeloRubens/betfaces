@@ -92,13 +92,13 @@
         });
     }
 
-    $(document).on("change", ".sports input", function () {
-        var sport = this.value;
+    // The widget's own callback: it raises no DOM event.
+    window.betfacesSport = function (sport) {
         choice(sport);
         stored(function () {
             sessionStorage.setItem(SPORT, sport);
         });
-    });
+    };
     $(function () { // after PrimeFaces has built its widgets
         var kept = stored(function () {
             return sessionStorage.getItem(SPORT);
