@@ -228,7 +228,7 @@ def rows(condition):
 
 def asked():
     """The slots of the last subscription sent."""
-    return json.loads(js("return window.wire.sent.filter(d => d !== 'resync').pop()"))["slots"]
+    return json.loads(js("return window.wire.sent.filter(d => d.startsWith('{"slots"')).pop()"))["slots"]
 
 
 def stale(slot):
@@ -568,7 +568,8 @@ def slip_features():
 
     # Nothing is bet on a total of before: while the server has not spoken of this slip, Gioca stands still.
     js("window.wire.noslip = true")
-    js("document.querySelectorAll('#board tbody tr')[3].querySelector('button.price:not([disabled])').click()")
+    js("""[...document.querySelectorAll('#board tbody tr')].filter(r => !r.querySelector('button.picked'))
+        .map(r => r.querySelector('button.price:not([disabled])')).filter(b => b)[0].click()""")
     time.sleep(1)
     assert blocked() and js("return betfacesReady()") is False and value("slip:legs") == "", "a slip nobody priced can be bet"
     js("window.wire.noslip = false")
