@@ -376,7 +376,8 @@ def failed_request():
               window.attempts++;
               setTimeout(() => this.onerror && this.onerror(), 10);
           };""")
-    WebDriverWait(driver, 8).until(lambda d: js("return window.attempts") >= 2)
+    WebDriverWait(driver, 8).until(
+        lambda d: js("return !document.getElementById('board') || window.attempts >= 2"))
     time.sleep(1)
     assert js("return !!document.getElementById('board')"), "a failed request takes the player away from the board"
 
