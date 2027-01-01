@@ -40,10 +40,29 @@ quote migliori vengono accettate in automatico, se non si toglie la spunta. C'è
 e ci sono le puntate rapide. Chi non riceve gli aggiornamenti (WebSocket bloccato dalla rete, o
 nodo con già 5.000 collegati) vede le quote ma non può giocare.
 
+## Architettura
+
+Le dipendenze puntano solo verso l'interno, e `ArchitectureTest` fallisce se un import va nel verso
+sbagliato.
+
+| Package (`it.betfaces.`) | Contiene | Può usare |
+|---|---|---|
+| `domain.betting`, `domain.feed`, `domain.reward` | giocate, partite e quote, premi: Java puro | solo il dominio |
+| `application`, `application.port` | la facciata, le regole di gioco, comandi, risultati e le porte `BetStore` e `OddsFeed` | dominio |
+| `infrastructure.store`, `infrastructure.feed` | il deposito in memoria e il palinsesto simulato | dominio, applicazione |
+| `web.faces`, `web.api`, `web.socket`, `web.security` | pagine, API JSON, socket delle quote, identità e sessioni vietate | dominio, applicazione |
+| `config` | il cablaggio: l'unico punto che sceglie le implementazioni | tutto il resto |
+
+La schedina non si calcola nel browser: la pagina tiene solo le scelte e le manda sul socket delle quote;
+il server risponde, con le parole del bundle, usando la stessa regola di prezzo e gli stessi arrotondamenti
+che poi giudicano la giocata, e solo quando la risposta cambia. "Gioca" resta bloccato finché la risposta
+non riguarda esattamente la schedina com'è ora. Gli script sono moduli ES, uno per comportamento, in
+`resources/app`, collegati da `main.js` e caricati con una import map degli URL versionati.
+
 ## Traffico
 
 La pagina ha un solo WebSocket (`/ws/odds`) e dice al server quali partite vuole: le righe visibili
-(o quasi), mentre la scheda è in primo piano, e quelle in schedina. Il messaggio è
+(o quasi), mentre la scheda è in primo piano. Il messaggio è
 `{"slots":[0,1,7]}`, dove lo slot è il posto sul tabellone: la partita che lo occupa dopo arriva da
 sé. Ogni secondo arrivano, delle partite chieste, solo i campi cambiati (un messaggio vuoto se nulla è
 cambiato); nomi ed etichette viaggiano solo con la partita intera: appena chiesta, quando un'altra prende
@@ -52,7 +71,8 @@ l'ultimo stato al primo invio possibile. I messaggi sono numerati per connession
 pagina blocca le quote e manda `resync`. Con la scheda nascosta la connessione viene chiusa, e al
 ritorno riaperta; se cade si riprova con attese esponenziali e casuali. Nessuno dei tre runtime negozia
 `permessage-deflate` per questo endpoint. Una riga appena comparsa non offre
-quote finché la sua partita non è arrivata, e la schedina resta bloccata allo stesso modo. Il server
+quote finché la sua partita non è arrivata. La schedina viaggia sullo stesso socket (vedi sopra), e le sue
+partite non vanno seguite sul tabellone. Il server
 tiene l'elenco solo sulla connessione e chiude chi manda messaggi non validi, troppo lunghi, partite
 sconosciute o più di 6 cambi al secondo (20 di fila).
 
