@@ -42,6 +42,7 @@
     var subscribed = null; // what was last asked on this connection
     var ready = {}; // slots whose current match has arrived since they were asked for
     var visible = {};
+    var MAX_SLOTS = 64; // the server refuses a longer list
     var observed = false;
     var lastPush = 0;
     var SENT = "betfaces.sent";
@@ -92,9 +93,14 @@
         return /^\d+$/.test(slot) && board.querySelector('tr[data-slot="' + slot + '"]') ? slot : null;
     }
 
+    /** Milliseconds passed; large, not negative, if the computer's clock was put back meanwhile. */
+    function since(then) {
+        return Math.abs(Date.now() - then);
+    }
+
     /** Whether the price of a slot can be trusted: its match has arrived, and the server still speaks. */
     function live(slot) {
-        return Boolean(ready[slot]) && Date.now() - lastPush < STALE_AFTER;
+        return Boolean(ready[slot]) && since(lastPush) < STALE_AFTER;
     }
 
     /** What is wrong with one pick, or null. A better price may be taken on the way. */
@@ -245,7 +251,7 @@
         var play = field("slip:place");
         play.classList.toggle("blocked", state.blocked);
         play.setAttribute("aria-disabled", String(state.blocked));
-        board.dataset.live = String(observed && Date.now() - lastPush < STALE_AFTER && wanted().every(live));
+        board.dataset.live = String(observed && since(lastPush) < STALE_AFTER && wanted().every(live));
         // No price is offered for a row whose current match has not arrived.
         board.querySelectorAll("tr[data-slot]").forEach(function (row) {
             var stale = !live(row.dataset.slot);
@@ -502,16 +508,14 @@
         });
     }
 
-    /** The slots to receive: the rows in or near sight, and the slip's matches. */
+    /** The slots to receive: the slip's matches, and the rows in or near sight. */
     function wanted() {
-        var slots = Object.assign({}, visible);
-        (slip ? slip.picks : []).forEach(function (pick) {
-            var slot = slotOf(pick.matchId);
-            if (slot !== null) {
-                slots[slot] = true;
-            }
-        });
-        return Object.keys(slots).map(Number).sort(function (a, b) {
+        var slots = new Set((slip ? slip.picks : []).map(function (pick) {
+            return slotOf(pick.matchId);
+        }).concat(Object.keys(visible)).filter(function (slot) {
+            return slot !== null;
+        }).map(Number));
+        return Array.from(slots).slice(0, MAX_SLOTS).sort(function (a, b) {
             return a - b;
         });
     }
@@ -638,9 +642,9 @@
                 idle.close();
             }
         } else {
-            betfacesWallet(); // once, for whatever happened meanwhile
             delay = 1000;
             connect();
+            betfacesWallet(); // once, for whatever happened meanwhile
         }
     });
 
@@ -676,7 +680,7 @@
     // Notices a silent connection too: nothing else would call render() then.
     setInterval(function () {
         settleSent();
-        if (socket && Date.now() - heard > SILENT_AFTER) {
+        if (socket && since(heard) > SILENT_AFTER) {
             var dead = socket;
             reconnect();
             dead.close();

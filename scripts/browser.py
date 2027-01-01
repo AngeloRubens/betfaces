@@ -647,6 +647,67 @@ def first_visit():
     loaded()
 
 
+# What happens to the requests from now on: they are never answered, or fail.
+ANSWERS = """
+    window.sendBefore = window.sendBefore || XMLHttpRequest.prototype.send;
+    window.attempts = 0;
+    XMLHttpRequest.prototype.send = function () {
+        window.attempts++;
+        if (arguments[0] !== undefined && window.answers === 'never') { return; }
+        if (window.answers === 'fail') { const me = this; setTimeout(() => me.onerror && me.onerror(), 10); return; }
+        return window.sendBefore.apply(this, arguments);
+    };"""
+HIDE = """Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+          document.dispatchEvent(new Event('visibilitychange'));"""
+SHOW = "delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));"
+
+
+def wallet_survives_trouble():
+    """A server that fails or hangs is asked again, one request at a time, and the wallet then comes."""
+    driver.get("http://localhost:8080/")
+    loaded()
+    js(ANSWERS)
+    js(HIDE)
+    js("window.answers = 'fail'")
+    js(SHOW)
+    time.sleep(1)
+    assert js("return window.attempts") == 1, js("return window.attempts")
+    WebDriverWait(driver, 8).until(lambda d: js("return window.attempts") == 2)  # no open bet, and yet it asks again
+    assert js("return !!document.getElementById('board')"), "a failed request takes the player away from the board"
+    js("window.answers = ''")
+    time.sleep(7)
+    calm = js("return window.attempts")
+    time.sleep(7)
+    assert js("return window.attempts") == calm, "still asking after an answer"
+
+    for _ in range(10):  # a bet still pending is the one that asks most often
+        reload()
+        clear()
+        js(ANSWERS)
+        js(PRICE % "football")
+        js("document.getElementById('slip:place').click()")
+        time.sleep(1)
+        if js("return document.querySelectorAll('.bets li[data-status=PENDING]').length"):
+            break
+    js("window.answers = 'never'; window.attempts = 0")
+    time.sleep(30)
+    waiting = js("return PrimeFaces.ajax.Queue.requests.length")
+    assert waiting <= 1 and 1 <= js("return window.attempts") <= 4, \
+        "%d requests wait for a silent server, %d were sent" % (waiting, js("return window.attempts"))
+    js("window.answers = ''")
+    WebDriverWait(driver, 20).until(lambda d: not js("return document.querySelectorAll('.bets li[data-status=PENDING]').length"))
+
+
+def clock_put_back():
+    """With the computer's clock an hour back, prices that stop coming must still be seen as old."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE})
+    driver.get("http://localhost:8080/")
+    loaded()
+    js("const now = Date.now; window.wire.mute = true; Date.now = () => now() - 3600000;")
+    time.sleep(3)
+    assert not live(), "prices of before the clock changed look live"
+
+
 def wallet_without_timers():
     """The wallet must arrive with the page, not with some later timer."""
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
@@ -762,6 +823,10 @@ try:
     errors = [entry for entry in driver.get_log("browser") if entry["level"] == "SEVERE"]
     assert not errors, errors
     driver.save_screenshot("board.png")
+    driver.switch_to.new_window("tab")
+    wallet_survives_trouble()
+    driver.switch_to.new_window("tab")
+    clock_put_back()
     driver.switch_to.new_window("tab")
     blocked_storage()
     driver.switch_to.new_window("tab")

@@ -61,7 +61,8 @@ Il portafoglio disegna un `p:poll` solo se c'è una giocata aperta, con un inter
 server: poco dopo l'accettazione se è in attesa, altrimenti poco dopo la fine della prima partita ancora
 in corso (per il tennis, che non ha una durata fissa, il primo momento in cui può finire, calcolabile dal
 punteggio e senza rivelare come andrà), con un piccolo ritardo casuale. In più: una richiesta al ritorno
-sulla scheda, e ripetizioni ogni 5 secondi se la risposta di una giocata si è persa. Con la scheda
+sulla scheda, e ripetizioni ogni 5 secondi, una alla volta, finché una risposta manca, è un errore o non
+arriva entro 10 secondi (15 per una giocata). Con la scheda
 nascosta non parte nulla. Il saldo in alto si aggiorna insieme al portafoglio, con gli stessi `update`.
 
 ## Runtime

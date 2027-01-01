@@ -22,6 +22,8 @@ public final class BettingService {
 
     public static final Duration ACCEPTANCE_DELAY = Duration.ofSeconds(4);
     public static final long MAX_STAKE = 500;
+    /** When to look again at a bet whose matches are all over. */
+    private static final int ENDED_MEANWHILE_SECONDS = 2;
     /** A pending bet is accepted while the price stays within this percentage of the one quoted. */
     static final int TOLERANCE_PERCENT = 5;
 
@@ -109,14 +111,18 @@ public final class BettingService {
         return store.balance(user);
     }
 
-    /** The earliest an accepted bet can be settled further: when one of its matches can first end. */
+    /**
+     * The earliest an accepted bet can be settled further: when one of its matches can first end, or
+     * shortly if none is being played any more. They may have ended since the bets were read, and an open
+     * bet that says nothing would be looked at no more.
+     */
     public Optional<Instant> nextChange(Bet bet) {
         if (bet.status() != Bet.Status.ACCEPTED) {
             return Optional.empty();
         }
         Instant now = clock.instant();
         return bet.legs().stream().map(leg -> feed.earliestEnd(leg.matchId(), now)).flatMap(Optional::stream)
-                .min(Comparator.naturalOrder());
+                .min(Comparator.naturalOrder()).or(() -> Optional.of(now.plusSeconds(ENDED_MEANWHILE_SECONDS)));
     }
 
     /** The user's bets after bringing each one up to date. */

@@ -28,27 +28,42 @@ final class Subscription {
     private boolean again;
     private long sent;
     private double allowance = BURST;
-    private long last;
+    private long heard;
+    private final StringBuilder pieces = new StringBuilder();
 
     Subscription(long nanos) {
-        last = nanos;
+        heard = nanos;
+    }
+
+    String accept(String message, int known, long nanos) {
+        return accept(message, true, known, nanos);
     }
 
     /**
-     * Takes a new set. Returns why not for a message that is not exactly a set of distinct slots
-     * below {@code known}, or one too many; the connection is then to be closed.
+     * Takes a new set, perhaps in pieces, each of which counts as a change. Returns why not for a message
+     * that is not exactly a set of distinct slots below {@code known}, or one too many; the connection is
+     * then to be closed.
      */
-    synchronized String accept(String message, int known, long nanos) {
-        allowance = Math.min(BURST, allowance + (nanos - last) / 1e9 * PER_SECOND);
-        last = nanos;
+    synchronized String accept(String piece, boolean last, int known, long nanos) {
+        allowance = Math.min(BURST, allowance + (nanos - heard) / 1e9 * PER_SECOND);
+        heard = nanos;
         if (--allowance < 0) {
             return "Too many changes";
         }
+        if (pieces.length() + piece.length() > MAX_MESSAGE) {
+            return "Not a subscription";
+        }
+        pieces.append(piece);
+        if (!last) {
+            return null;
+        }
+        String message = pieces.toString();
+        pieces.setLength(0);
         if (RESYNC.equals(message)) {
             again = true;
             return null;
         }
-        if (message.length() > MAX_MESSAGE || !MESSAGE.matcher(message).matches()) {
+        if (!MESSAGE.matcher(message).matches()) {
             return "Not a subscription";
         }
         BitSet next = new BitSet();

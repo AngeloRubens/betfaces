@@ -25,14 +25,15 @@ public class OddsSocket {
         broadcaster.add(session);
     }
 
+    /** In pieces, as they arrive: asked for a whole message, Quarkus puts one together without any limit. */
     @OnMessage
-    public void message(String text, Session session) {
-        broadcaster.subscribe(session, text);
+    public void message(String piece, boolean last, Session session) {
+        broadcaster.subscribe(session, piece, last);
     }
 
     /** Nothing binary is ever expected. */
     @OnMessage
-    public void binary(byte[] data, Session session) {
+    public void binary(byte[] piece, boolean last, Session session) {
         broadcaster.refuse(session, "Text only");
     }
 

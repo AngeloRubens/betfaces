@@ -52,11 +52,16 @@ class ChannelTest {
         final List<JsonObject> received = new ArrayList<>();
         boolean slow;
         int closed;
+        Runnable leaves;
         SendHandler waiting;
         final Session session;
 
         Client() {
             Object async = proxy(RemoteEndpoint.Async.class, (name, args) -> {
+                if (name.equals("sendText") && leaves != null) {
+                    leaves.run();
+                    throw new IllegalStateException("closed");
+                }
                 if (name.equals("sendText")) {
                     received.add(Json.createReader(new StringReader((String) args[0])).readObject());
                     if (slow) {
@@ -236,6 +241,41 @@ class ChannelTest {
         tick();
         assertEquals("full 0-1 1-1", client.last());
         assertEquals(0, client.closed);
+    }
+
+    /** It closes while the tick is sending to it: the session must not be kept for ever. */
+    @Test
+    void nothingIsKeptOfAClientThatLeavesDuringTheTick() throws Exception {
+        three();
+        Client client = join("0");
+        client.leaves = () -> broadcaster.remove(client.session);
+        tick();
+        for (String name : List.of("clients", "behind", "busy")) {
+            Field field = OddsBroadcaster.class.getDeclaredField(name);
+            field.setAccessible(true);
+            Object kept = field.get(broadcaster);
+            assertTrue(kept instanceof Map<?, ?> map ? map.isEmpty() : ((java.util.Set<?>) kept).isEmpty(), name);
+        }
+    }
+
+    @Test
+    void aMessageInPiecesIsPutTogetherButNeverBeyondItsLimit() throws Exception {
+        three();
+        Client client = join(null);
+        broadcaster.subscribe(client.session, "{\"slots\":", false);
+        broadcaster.subscribe(client.session, "[1]}", true);
+        tick();
+        assertEquals("delta 1-1", client.last());
+        broadcaster.subscribe(client.session, "1".repeat(Subscription.MAX_MESSAGE), false);
+        assertEquals(0, client.closed);
+        broadcaster.subscribe(client.session, "1", false);
+        assertEquals(1, client.closed);
+
+        Client crumbs = join(null);
+        for (int i = 0; i <= Subscription.BURST; i++) {
+            broadcaster.subscribe(crumbs.session, "", false);
+        }
+        assertEquals(1, crumbs.closed, "empty pieces without end");
     }
 
     private void refused(String message) throws Exception {

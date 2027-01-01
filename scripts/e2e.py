@@ -102,11 +102,11 @@ class Channel:
         while self.stream.readline() not in (b"\r\n", b""):
             pass
 
-    def send(self, payload, opcode=1):
+    def send(self, payload, opcode=1, last=True):
         data = payload.encode() if isinstance(payload, str) else payload
         length = bytes([0x80 | len(data)]) if len(data) < 126 else bytes([0x80 | 126]) + len(data).to_bytes(2, "big")
         mask = os.urandom(4)
-        self.socket.sendall(bytes([0x80 | opcode]) + length + mask
+        self.socket.sendall(bytes([(0x80 if last else 0) | opcode]) + length + mask
                             + bytes(byte ^ mask[i % 4] for i, byte in enumerate(data)))
 
     def subscribe(self, slots):
@@ -187,6 +187,15 @@ def channel_checks():
         channel.send(payload, opcode)
         assert any(channel.receive() is None for _ in range(5)), "still open after %r" % payload[:20]
         channel.close()
+    channel = Channel(A)
+    try:
+        channel.send("{", 1, last=False)
+        for _ in range(6):  # a message without end, which nobody may put together
+            channel.send("1" * 200, 0, last=False)
+    except ConnectionError:
+        pass
+    assert any(channel.receive() is None for _ in range(5)), "an endless message is kept in memory"
+    channel.close()
     channel = Channel(A)
     try:
         for i in range(60):
