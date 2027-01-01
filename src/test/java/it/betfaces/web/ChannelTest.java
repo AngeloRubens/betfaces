@@ -316,8 +316,8 @@ class ChannelTest {
         assertEquals(250, quote(client).getJsonArray("lines").getJsonObject(0).getInt("current"));
         assertEquals(200, quote(client).getJsonArray("lines").getJsonObject(0).getInt("odds"));
         broadcaster.subscribe(client.session, "resync");
-        tick();
         assertNotNull(client.received.getLast().get("slip"), "lost with the gap, and not said again");
+        tick();
         long expected = 1;
         for (JsonObject message : client.received) {
             assertEquals(expected++, message.getJsonNumber("seq").longValue());
