@@ -598,7 +598,10 @@ def slip_features():
     settle()
     assert odds() < 99999, "the new price was not accepted"
     agreed_at(1)  # no price is lower
-    assert t("slip.changed").split(":")[0] in text("#notice") and blocked(), "a higher price went unnoticed"
+    assert t("slip.changed").split(":")[0] in text("#notice") and blocked(), "a higher price went unnoticed: %r" % js(
+        """return [document.getElementById('notice').innerText, document.getElementById('slip:higher_input').checked,
+                  localStorage.getItem('betfaces.higher'), sessionStorage.getItem('betfaces.slip'),
+                  document.getElementById('slip:legs').value, window.wire.sent.filter(d => d.includes('"slip"')).slice(-3)]""")
     js("document.getElementById('slip:higher_input').click()")
     settle()
     assert odds() > 1 and not blocked(), "the better price was not taken"
