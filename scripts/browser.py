@@ -706,6 +706,7 @@ SHOW = "delete document.hidden; document.dispatchEvent(new Event('visibilitychan
 
 def wallet_survives_trouble():
     """A server that fails or hangs is asked again, one request at a time, and the wallet then comes."""
+    driver.delete_all_cookies()  # a new player: a bet of an earlier check would have its own timer asking
     driver.get("http://localhost:8080/")
     loaded()
     js(ANSWERS)
