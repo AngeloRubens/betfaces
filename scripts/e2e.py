@@ -245,7 +245,7 @@ def wallet(node, cookie, page):
     """The wallet, asked for as the page does it: the POST that carries, or issues, the identity."""
     fields = {"jakarta.faces.ViewState": "stateless", "jakarta.faces.partial.ajax": "true",
               "jakarta.faces.source": "account:betfacesWallet", "jakarta.faces.partial.execute": "account:betfacesWallet",
-              "jakarta.faces.partial.render": "account:wallet", "account:betfacesWallet": "account:betfacesWallet",
+              "jakarta.faces.partial.render": "account:wallet chip", "account:betfacesWallet": "account:betfacesWallet",
               "account_SUBMIT": "1", "account": "account"}
     return fetch(node, cookie, fields)
 
@@ -437,7 +437,7 @@ def main():
         offers = stable_offers(page)
         if t("outcome.PLACED") in fetch(B, player, slip(page, offers[attempt % len(offers)]))[0]:
             time.sleep(5)
-            bets = wallet(B, player, page)[0].split(SALDO, 1)[1]
+            bets = wallet(B, player, page)[0]
             outcomes.append("accettata" if ">%s<" % t("status.ACCEPTED") in bets else "altro")
     assert "accettata" in outcomes, "no bet was accepted after the delay: %s" % outcomes
 

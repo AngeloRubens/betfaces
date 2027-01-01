@@ -86,11 +86,13 @@ def sport(name):
 
 
 def balance():
-    return int(re.search(re.escape(SALDO) + r" (\d+)", text("[id='account:wallet']")).group(1))
+    return int(re.search(re.escape(SALDO) + r" (\d+)", text("#chip")).group(1))
 
 
 def clear():
-    js("const r = document.getElementById('remove'); if (!r.hidden) r.click()")
+    # The page asks first; the answer is a click too.
+    js("""const r = document.getElementById('remove');
+          if (!r.hidden) { r.click(); document.querySelector('.empty-yes').click(); }""")
 
 
 def value(name):
@@ -109,7 +111,7 @@ def live():
 def loaded():
     """The page, its live prices and the player's own wallet, which arrives by a call of its own."""
     WebDriverWait(driver, 15).until(lambda d: js("return document.readyState") == "complete" and live()
-                                    and SALDO in text("[id='account:wallet']"))
+                                    and SALDO in text("#chip"))
 
 
 def reload():
@@ -141,7 +143,7 @@ def layout():
     assert text("#chip").startswith(SALDO), "no balance in the top bar: %r" % text("#chip")
     visible = "return [...document.querySelectorAll('.league')].filter(l => !l.hidden).length"
     leagues = js(visible)
-    assert leagues == 4, leagues
+    assert leagues == 5, leagues  # the featured match has a table of its own
     assert js("return [...document.querySelectorAll('.sports input')].map(i => i.value)") == [
         "all", "football", "tennis", "basketball"]
     assert js("return document.querySelectorAll('.sports svg').length") == 4, "the drawings of the sports are gone"
@@ -168,22 +170,31 @@ def layout():
                            {"width": 360, "height": 800, "deviceScaleFactor": 1, "mobile": True})
     time.sleep(1)
     assert js("return window.innerWidth") == 360, js("return window.innerWidth")
-    wide = js("""return [...document.querySelectorAll('body *')].filter(e => !e.closest('.sports, .p-themeconfigurator-panel'))
+    wide = js("""return [...document.querySelectorAll('body *')].filter(e => !e.closest('.sports, .p-themeconfigurator-panel, #drawer'))
         .filter(e => e.getBoundingClientRect().right > 361 && getComputedStyle(e).position !== 'absolute')
         .map(e => e.tagName + '.' + e.className).slice(0, 5)""")
     assert js("return document.documentElement.scrollWidth") <= 360 and not wide, "wider than the phone: %s" % wide
     driver.save_screenshot("phone.png")
-    driver.find_element(By.CSS_SELECTOR, ".slipbar").click()
-    # The slip is near the end of the page, so it may not reach the top: all of it must be in sight.
-    WebDriverWait(driver, 5).until(lambda d: box("#slipPanel")["top"] >= 0
-                                   and box("#slipPanel")["bottom"] <= box(".slipbar")["top"])
+    small = js("""return [...document.querySelectorAll('#board button.price:not([disabled]), #nav a')]
+        .map(b => b.getBoundingClientRect().height).filter(h => h < 44)""")
+    assert not small, "targets lower than 44 pixels: %s" % small[:5]
+    assert box("#nav")["bottom"] >= 799, "the navigation is not at the bottom"
+    assert not js("return PF('drawer').isVisible()"), "the drawer is open before anyone asked"
+    js("document.querySelector('#nav .nav-slip a').click()")
+    WebDriverWait(driver, 5).until(lambda d: box("#slipPanel")["left"] >= 0 and box("#slipPanel")["right"] <= 361
+                                   and box("#slipPanel")["bottom"] <= box("#nav")["top"])
+    assert js("return getComputedStyle(document.getElementById('drawer')).visibility") == "visible"
     driver.save_screenshot("phone-slip.png")
+    js("document.querySelector('#nav .p-tabmenuitem a').click()")  # back to the board
+    assert not js("return PF('drawer').isVisible()"), "the drawer stays over the board"
     driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+    WebDriverWait(driver, 5).until(lambda d: js("return PF('drawer').isVisible()"))
     js("window.scrollTo({top: 0, behavior: 'instant'})")
 
 
 def promotions():
     """A coupon typed and redeemed once; a second click on it changes nothing."""
+    js("PF('side').select(2)")
     before = balance()
     code = driver.find_element(By.CSS_SELECTOR, "[id='promo:code']")
     code.send_keys("faces25")
@@ -199,6 +210,7 @@ def promotions():
     time.sleep(2)
     assert balance() == before + 225, "the welcome bonus was not given exactly once: %d" % (balance() - before)
     driver.find_element(By.CSS_SELECTOR, "#promos").screenshot("promotions.png")
+    js("PF('side').select(0)")
 
 
 def offline():
@@ -487,7 +499,8 @@ def accumulator():
     else:
         raise AssertionError("no accumulator was placed: %r" % text("[id=messages]"))
     newest = js("return document.querySelector('.bets li')")
-    assert len(newest.find_elements(By.CSS_SELECTOR, ".leg")) == 2 and t("wallet.accumulator", "").rstrip(" ,") in newest.text, newest.text
+    assert len(newest.find_elements(By.CSS_SELECTOR, ".leg")) == 2 and t("wallet.accumulator", "").rstrip(" ,") in newest.get_attribute("textContent"), \
+        newest.get_attribute("textContent")  # behind its tab, so it has no visible text
     WebDriverWait(driver, 5).until(lambda d: value("slip:key") == "")
     # Eight at most.
     js(buttons + "open.slice(0, 9).forEach(b => b[0].click())")
@@ -658,7 +671,9 @@ def slip_features():
     reload()
     settle()
     assert t("slip.finished") in text("#notice") and blocked(), "a finished match looks open"
-    js("document.getElementById('remove').click()")
+    js("document.getElementById('remove').click(); document.querySelector('.empty-no').click()")
+    assert value("slip:key") != "", "the slip was emptied although the answer was no"
+    clear()
     assert value("slip:key") == "" and text("#slipText") == t("slip.empty"), "the slip was not emptied"
     assert not js("return document.getElementById('remove').offsetParent"), "a hidden button still shows"
     js(button + ".click()")
@@ -787,7 +802,7 @@ def wallet_without_timers():
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
                            {"source": "window.setInterval = function () { return 0; };"})
     driver.get("http://localhost:8080/")
-    WebDriverWait(driver, 15).until(lambda d: SALDO in text("[id='account:wallet']"))
+    WebDriverWait(driver, 15).until(lambda d: SALDO in text("#chip"))
 
 
 def hanging_crests():

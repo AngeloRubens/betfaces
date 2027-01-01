@@ -24,19 +24,28 @@
             <symbol id="i-basketball" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2v20M5 5c4 4 4 10 0 14M19 5c-4 4-4 10 0 14"/></g></symbol>
             <symbol id="i-football" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M12 7.5l4 3-1.5 4.5h-5L8 10.500zM12 7.500V2M16 10.500l5.500-2M14.500 15l3 5M9.500 15l-3 5M8 10.500l-5.500-2"/></g></symbol>
         </svg>
-        <header class="top">
-            <span class="brand"><svg><use href="#i-logo"/></svg><strong>#{msg['app.name']}</strong></span>
-            <nav>
-                <a href="#events">#{msg['nav.events']}</a>
-                <a href="#slipPanel">#{msg['slip.title']}</a>
-                <a href="#myBets">#{msg['nav.bets']}</a>
-                <a href="#promos">#{msg['nav.promotions']}</a>
-            </nav>
-            <!-- Updated together with the wallet. -->
-            <p:outputPanel id="chip">
-                <h:outputText value="#{wallet.title}" styleClass="chip" rendered="#{not wallet.shell}"/>
-            </p:outputPanel>
-        </header>
+        <p:toolbar styleClass="top">
+            <f:facet name="left">
+                <span class="brand"><svg><use href="#i-logo"/></svg><strong>#{msg['app.name']}</strong></span>
+            </f:facet>
+            <f:facet name="right">
+                <!-- On a phone this is the bar at the bottom. -->
+                <p:tabMenu id="nav">
+                    <p:menuitem value="#{msg['nav.events']}" icon="p-icon p-home-icon" url="#events"
+                                onclick="return betfacesSide()"/>
+                    <p:menuitem value="#{msg['slip.title']}" icon="p-icon p-edit-icon" url="#drawer"
+                                containerStyleClass="nav-slip" badge="0" onclick="return betfacesSide(0)"/>
+                    <p:menuitem value="#{msg['nav.bets']}" icon="p-icon p-list-icon" url="#drawer"
+                                onclick="return betfacesSide(1)"/>
+                    <p:menuitem value="#{msg['nav.promotions']}" icon="p-icon p-star-icon" url="#drawer"
+                                onclick="return betfacesSide(2)"/>
+                </p:tabMenu>
+                <!-- Updated together with the wallet. -->
+                <p:outputPanel id="chip">
+                    <h:outputText value="#{wallet.title}" styleClass="chip" rendered="#{not wallet.shell}"/>
+                </p:outputPanel>
+            </f:facet>
+        </p:toolbar>
         <p class="demo">#{msg['demo.notice']}</p>
         <main class="layout">
             <!-- Nothing is submitted: the choice only hides leagues, in the browser. -->
@@ -51,9 +60,14 @@
                 </p:selectOneButton>
             </h:form>
             <section id="events">
+                <div class="bonus">
+                    <span><strong>#{msg['promo.banner']}</strong> +#{promotions.welcomeAmount}</span>
+                    <button type="button" class="p-button p-component p-button-sm"
+                            onclick="return betfacesSide(2)">#{msg['promo.bannerGo']}</button>
+                </div>
                 <div id="board" data-socket="#{request.contextPath}/ws/odds">
                     <ui:repeat id="groups" value="#{board.groups}" var="g">
-                        <section class="league" data-sport="#{g.sport}">
+                        <section class="league #{g.competition}" data-sport="#{g.sport}">
                             <h2><svg><use href="#i-#{g.sport}"/></svg>#{msg['sport.'.concat(g.sport)]} · #{msg['competition.'.concat(g.competition)]}</h2>
                             <table>
                                 <thead>
@@ -104,9 +118,15 @@
             </section>
 
             <aside id="player">
-                <div id="slipPanel">
-                <p:card id="slipCard" header="#{msg['slip.title']}">
+                <!-- A column beside the board, a drawer on a phone: see drawer.js and the stylesheet. -->
+                <p:sidebar id="drawer" widgetVar="drawer" position="right" modal="false">
+                    <p:messages id="messages" redisplay="false"/>
+                    <p:tabView id="side" widgetVar="side" prependId="false">
+                        <p:tab title="#{msg['slip.title']}">
+                            <div id="slipPanel">
                     <h:form id="slip">
+                        <!-- Covered while a bet is on its way. -->
+                        <p:outputPanel id="slipBody">
                         <div id="slipText">#{msg['slip.empty']}</div>
                         <p id="total" hidden="hidden"></p>
                         <p id="notice" class="notice" role="status" hidden="hidden">
@@ -116,7 +136,7 @@
                         </p>
                         <p id="win" hidden="hidden"></p>
                         <button type="button" id="remove" class="p-button p-component p-button-outlined p-button-sm"
-                                hidden="hidden">#{msg['slip.clear']}</button>
+                                hidden="hidden" onclick="PF('emptyAsk').show()">#{msg['slip.clear']}</button>
                         <h:inputHidden id="key" value="#{betSlip.key}"/>
                         <h:message id="keyMessage" for="key"/>
                         <h:inputHidden id="legs" value="#{betSlip.picks}" converter="betfaces.picks"/>
@@ -132,22 +152,31 @@
                                            maxValue="#{betSlip.maxStake}" decimalPlaces="0"/>
                             <!-- async: a queued request would read the form later, after another choice. -->
                             <p:commandButton id="place" value="#{msg['slip.play']}" action="#{betSlip.place}" async="true"
-                                             process="@form" update="messages stakeMessage :account:wallet :chip"
+                                             process="@form" update=":messages stakeMessage :side:account:wallet :chip"
                                              onclick="if (!betfacesReady()) { return false; }"
                                              timeout="15000"
                                              oncomplete="if (args &amp;&amp; args.placed) { betfacesClear(args.placed); }"/>
                         </div>
                         <p:message id="stakeMessage" for="stake" display="text"/>
                         <div class="higher">
-                            <p:selectBooleanCheckbox id="higher" widgetVar="higher" value="#{betSlip.takeHigher}"
-                                                     itemLabel="#{msg['slip.takeHigher']}"/>
+                            <p:toggleSwitch id="higher" widgetVar="higher" value="#{betSlip.takeHigher}"/>
+                            <p:outputLabel for="higher" value="#{msg['slip.takeHigher']}"/>
                             <h:message id="higherMessage" for="higher"/>
                         </div>
+                        </p:outputPanel>
+                        <p:blockUI block="slipBody" trigger="place"><span class="p-icon p-loading-icon"></span></p:blockUI>
+                        <p:confirmDialog widgetVar="emptyAsk" appendTo="@(body)" header="#{msg['slip.title']}"
+                                         message="#{msg['slip.emptyAsk']}">
+                            <p:commandButton type="button" value="#{msg['slip.emptyYes']}" styleClass="empty-yes"
+                                             onclick="PF('emptyAsk').hide(); betfacesEmpty();"/>
+                            <p:commandButton type="button" value="#{msg['slip.emptyNo']}" styleClass="empty-no p-button-outlined"
+                                             onclick="PF('emptyAsk').hide();"/>
+                        </p:confirmDialog>
                     </h:form>
-                </p:card>
-                </div>
-                <p:messages id="messages" redisplay="false"/>
-                <div id="myBets">
+                            </div>
+                        </p:tab>
+                        <p:tab title="#{msg['nav.bets']}">
+                            <div id="myBets">
                 <h:form id="account">
                     <p:outputPanel id="wallet">
                         <!-- Each asks once: the answer brings the next one, or the handler below starts the retry. A timer that
@@ -156,9 +185,14 @@
                                 global="false" async="true" timeout="10000" rendered="#{wallet.pollSeconds gt 0}"
                                 onstart="PF('walletPoll').stop(); return !document.hidden;"/>
                         <ui:fragment rendered="#{wallet.shell}">
-                            <p class="loading">#{msg['wallet.loading']}</p>
+                            <div class="loading">
+                                <span class="sr">#{msg['wallet.loading']}</span>
+                                <p:skeleton height="3rem"/>
+                                <p:skeleton height="3rem"/>
+                            </div>
                         </ui:fragment>
-                        <p:card id="walletCard" header="#{wallet.title}" rendered="#{not wallet.shell}">
+                        <ui:fragment rendered="#{not wallet.shell}">
+                            <ui:fragment rendered="#{empty wallet.bets}"><p class="empty">#{msg['wallet.empty']}</p></ui:fragment>
                             <ul class="bets">
                                 <ui:repeat id="bets" value="#{wallet.bets}" var="b">
                                     <li data-key="#{b.key}" data-status="#{b.status}">
@@ -171,7 +205,7 @@
                                     </li>
                                 </ui:repeat>
                             </ul>
-                        </p:card>
+                        </ui:fragment>
                     </p:outputPanel>
                     <!-- Asks only while a bet is open, when the server says something may have changed. -->
                     <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet :chip" global="false"
@@ -183,23 +217,24 @@
                             global="false" async="true" timeout="10000"
                             onstart="PF('retryPoll').stop(); return !document.hidden;"/>
                 </h:form>
-                </div>
-                <div id="promos">
-                    <p:card id="promoCard" header="#{msg['promo.title']}">
-                        <h:form id="promo">
+                            </div>
+                        </p:tab>
+                        <p:tab title="#{msg['nav.promotions']}">
+                            <div id="promos">
+                    <h:form id="promo">
                             <div class="offers">
                                 <p:commandButton id="welcome" value="#{msg['promo.welcome']} +#{promotions.welcomeAmount}"
-                                                 action="#{promotions.welcome}" process="@this" update=":messages :account:wallet :chip"
+                                                 action="#{promotions.welcome}" process="@this" update=":messages :side:account:wallet :chip"
                                                  styleClass="p-button-outlined p-button-sm"/>
                                 <p:commandButton id="daily" value="#{msg['promo.daily']} +#{promotions.dailyAmount}"
-                                                 action="#{promotions.daily}" process="@this" update=":messages :account:wallet :chip"
+                                                 action="#{promotions.daily}" process="@this" update=":messages :side:account:wallet :chip"
                                                  styleClass="p-button-outlined p-button-sm"/>
                             </div>
                             <div class="coupon">
                                 <p:outputLabel for="code" value="#{msg['promo.coupon']}"/>
                                 <p:inputText id="code" value="#{promotions.code}" maxlength="40" autocomplete="off"/>
                                 <p:commandButton id="redeem" value="#{msg['promo.redeem']}" action="#{promotions.coupon}"
-                                                 process="@this code" update=":messages :account:wallet :chip"
+                                                 process="@this code" update=":messages :side:account:wallet :chip"
                                                  styleClass="p-button-sm"/>
                             </div>
                             <p:message id="codeMessage" for="code" display="text"/>
@@ -211,19 +246,20 @@
                                     <li>
                                         <span>#{msg['promo.prize.'.concat(prize.code)]} +#{prize.amount}</span>
                                         <p:commandButton id="claim" value="#{msg['promo.claim']}" action="#{promotions.prize(prize.code)}"
-                                                         process="@this" update=":messages :account:wallet :chip"
+                                                         process="@this" update=":messages :side:account:wallet :chip"
                                                          styleClass="p-button-outlined p-button-sm"/>
                                     </li>
                                 </ui:repeat>
                             </ul>
                         </h:form>
-                    </p:card>
-                </div>
+                            </div>
+                        </p:tab>
+                    </p:tabView>
+                </p:sidebar>
                 <!-- PrimeFaces 17 theme settings: kept in the browser, nothing on the server. -->
                 <pc:themeConfigurator/>
             </aside>
         </main>
-        <a class="slipbar" href="#slipPanel">#{msg['slip.title']} <span id="slipCount">0</span></a>
         <!-- The live board needs the crest of any team: these URLs carry version and CDN host. -->
         <div id="crests" hidden="hidden">
             <ui:repeat id="cities" value="#{board.cities}" var="city">

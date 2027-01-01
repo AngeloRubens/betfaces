@@ -1,6 +1,7 @@
 package it.betfaces.web.faces;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -32,6 +33,9 @@ public class BoardView {
     public record Side(String place, String team) {
     }
 
+    /** The competition of the table with the featured match alone. */
+    private static final String FEATURED = "evidenza";
+
     private List<Match> matches;
 
     @PostConstruct
@@ -39,25 +43,38 @@ public class BoardView {
         matches = betting.board();
     }
 
+    /**
+     * The tables of the board: first the match to look at, the football one longest to play, then each
+     * competition with its finished matches at the bottom.
+     */
     public List<Group> getGroups() {
+        Match featured = matches.stream().filter(match -> match.sport() == Sport.FOOTBALL && !match.finished())
+                .min(Comparator.comparingInt(Match::minute)).orElse(null);
         List<Group> groups = new ArrayList<>();
+        if (featured != null) {
+            groups.add(new Group(featured.sport().key(), FEATURED, featured.sport().selections(), List.of(featured)));
+        }
         for (Sport sport : Sport.values()) {
-            List<Match> of = matches.stream().filter(match -> match.sport() == sport).toList();
+            List<Match> of = matches.stream().filter(match -> match.sport() == sport && match != featured).toList();
             if (sport == Sport.FOOTBALL && of.size() > 1) {
-                int half = of.size() / 2;
-                groups.add(new Group(sport.key(), "aurora", sport.selections(), of.subList(0, half)));
-                groups.add(new Group(sport.key(), "valli", sport.selections(), of.subList(half, of.size())));
+                int half = (of.size() + 1) / 2;
+                groups.add(group(sport, "aurora", of.subList(0, half)));
+                groups.add(group(sport, "valli", of.subList(half, of.size())));
             }
             else if (!of.isEmpty()) {
-                String competition = switch (sport) {
+                groups.add(group(sport, switch (sport) {
                     case FOOTBALL -> "aurora";
                     case TENNIS -> "isole";
                     case BASKETBALL -> "canestri";
-                };
-                groups.add(new Group(sport.key(), competition, sport.selections(), of));
+                }, of));
             }
         }
         return groups;
+    }
+
+    private static Group group(Sport sport, String competition, List<Match> matches) {
+        return new Group(sport.key(), competition, sport.selections(),
+                matches.stream().sorted(Comparator.comparing(Match::finished)).toList());
     }
 
     public List<String> getSports() {

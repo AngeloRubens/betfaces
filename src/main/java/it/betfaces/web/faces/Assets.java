@@ -24,7 +24,8 @@ public class Assets {
 
     /** The page's ES modules, one behaviour each; {@code main} puts them together. */
     static final List<String> MODULES = List.of("main", "page", "storage", "socket", "board", "subscription",
-            "filter", "slip-state", "slip-sync", "slip-view", "slip-input", "bets");
+            "filter", "slip-state", "slip-sync", "slip-view", "slip-input", "bets",
+            "drawer");
 
     @Inject
     private ServletContext context;

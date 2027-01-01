@@ -22,14 +22,13 @@ function formClicked(event) {
         staked();
     } else if (event.target.classList.contains("drop")) {
         remove(Number(event.target.dataset.index));
-    } else if (event.target.closest("#remove")) {
-        choose([]);
     } else if (event.target.closest("#acceptOdds") && current()) {
         agree(pick => (line(pick) || {}).current);
     }
 }
 
 export function start() {
+    window.betfacesEmpty = () => choose([]); // the yes of the question the page asks
     field("board").addEventListener("click", priceClicked);
     const form = field("slip");
     form.addEventListener("click", formClicked);

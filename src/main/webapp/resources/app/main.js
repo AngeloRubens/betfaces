@@ -8,6 +8,7 @@ import {render} from "bf/slip-view";
 import * as input from "bf/slip-input";
 import * as bets from "bf/bets";
 import * as filter from "bf/filter";
+import * as drawer from "bf/drawer";
 
 function refresh() {
     board.mark();
@@ -27,6 +28,7 @@ state.listen(wait => {
 input.start();
 bets.start();
 filter.start();
+drawer.start();
 subscription.observe(refresh, board.keepOnly);
 socket.start({
     opened: () => {

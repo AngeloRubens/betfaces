@@ -98,6 +98,6 @@ export function render() {
     const held = blocked();
     play.classList.toggle("blocked", held);
     play.setAttribute("aria-disabled", String(held));
-    field("slipCount").textContent = picks().length;
+    write(document.querySelector("#nav .nav-slip .p-badge"), String(picks().length));
     field("slip").dataset.quoted = String(Boolean(current()));
 }

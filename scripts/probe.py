@@ -55,7 +55,7 @@ def browser():
         def load():
             driver.get("http://localhost:8080/")
             WebDriverWait(driver, 30).until(lambda d: SALDO in js(
-                "return document.querySelector('[id=\"account:wallet\"]').innerText"))
+                "return document.getElementById('chip').innerText"))
             time.sleep(5)
 
         def socket_bytes(name):
