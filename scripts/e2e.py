@@ -171,6 +171,12 @@ def channel_checks():
     assert all(slots_of(m) <= {0, 1, 12} for m in messages), "a match nobody asked for"
     assert any(m["full"] for m in messages[1:]), "no periodic snapshot"
     moved = [match for m in messages if not m["full"] for match in m["matches"] if "home" not in match]
+    for _ in range(40):  # a quiet stretch: wait for something to move
+        if moved:
+            break
+        message = channel.receive()
+        if not message["full"]:
+            moved = [match for match in message["matches"] if "home" not in match]
     assert moved and all("labels" not in match for match in moved), "names are sent again: %s" % moved[:2]
     # The slip goes the same way: any node prices it, by the rules that judge the bet.
     for attempt in range(1, 7):  # a market may be suspended, or a match may end, while asked about
