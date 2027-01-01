@@ -7,6 +7,7 @@ import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -37,7 +38,8 @@ import it.betfaces.feed.OddsFeed;
 @ApplicationScoped
 public class OddsBroadcaster {
 
-    static final int MAX_CLIENTS = 5_000;
+    static final int MAX_CLIENTS = Integer.parseInt(
+            Objects.requireNonNullElse(System.getenv("BETFACES_MAX_CLIENTS"), "5000"));
     static final int FULL_EVERY = 10;
 
     private final Map<Session, Subscription> clients = new ConcurrentHashMap<>();
@@ -49,6 +51,11 @@ public class OddsBroadcaster {
     private volatile int slots;
     /** Sessions with a send under way, and when it started. */
     private final Map<Session, Long> busy = new ConcurrentHashMap<>();
+    /** For the load test: each message says when its tick began, and the log how the ticks went. */
+    private static final boolean STATS = Boolean.parseBoolean(System.getenv("BETFACES_STATS"));
+    private final StringBuilder took = new StringBuilder();
+    private final StringBuilder late = new StringBuilder();
+    private long firstTick;
     static final long STALLED_NANOS = TimeUnit.SECONDS.toNanos(10);
 
     @Inject
@@ -111,6 +118,8 @@ public class OddsBroadcaster {
     }
 
     private void tick() {
+        long begun = System.nanoTime();
+        long stamp = System.currentTimeMillis();
         try {
             if (clients.isEmpty()) {
                 return;
@@ -147,6 +156,9 @@ public class OddsBroadcaster {
                     due.whole().stream().forEach(slot -> matches.add(whole.get(slot)));
                     due.moved().stream().forEach(slot -> matches.add(moved.get(slot)));
                     String message = BoardJson.message(due.seq(), due.full(), matches);
+                    if (STATS) {
+                        message = "{\"t\":" + stamp + "," + message.substring(1);
+                    }
                     session.getAsyncRemote().sendText(message, result -> sent(session, result.isOK()));
                 }
                 catch (RuntimeException e) {
@@ -159,6 +171,29 @@ public class OddsBroadcaster {
         catch (RuntimeException e) {
             // An exception escaping here would cancel the schedule for good.
             Logger.getLogger(OddsBroadcaster.class.getName()).log(Level.WARNING, "Odds push failed", e);
+        }
+        finally {
+            if (STATS) {
+                record(begun);
+            }
+        }
+    }
+
+    private void record(long begun) {
+        long now = System.nanoTime();
+        if (firstTick == 0) {
+            firstTick = begun;
+        }
+        long count = took.isEmpty() ? 0 : took.chars().filter(c -> c == ',').count() + 1;
+        took.append(count == 0 ? "" : ",").append((now - begun) / 1_000_000);
+        late.append(count == 0 ? "" : ",")
+                .append(Math.max(0, (begun - firstTick) % 1_000_000_000L > 500_000_000L ? 0
+                        : (begun - firstTick) % 1_000_000_000L) / 1_000_000);
+        if (count == 4) {
+            Logger.getLogger(OddsBroadcaster.class.getName()).info("STATS at=" + System.currentTimeMillis()
+                    + " clients=" + clients.size() + " tick=" + took + " late=" + late);
+            took.setLength(0);
+            late.setLength(0);
         }
     }
 

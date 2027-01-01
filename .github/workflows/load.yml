@@ -1,0 +1,49 @@
+name: load
+on:
+  push:
+    branches: ['check/load*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [glassfish, liberty, quarkus]
+    env:
+      BETFACES_STATS: 'true'
+      BETFACES_MAX_CLIENTS: '6000'
+      BETFACES_MAX_ACCOUNTS: '20000'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build
+        run: mvn -B -ntp -DskipTests verify
+      - name: Start the node under load
+        run: |
+          ulimit -n 65536
+          scripts/${{ matrix.runtime }}.sh setup
+          JDK_JAVA_OPTIONS=-Xmx1g scripts/${{ matrix.runtime }}.sh start
+      - name: Load
+        run: |
+          ulimit -n 65536
+          pid=$(ss -lntpH 'sport = :8080' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+          case ${{ matrix.runtime }} in
+            liberty) log=target/liberty/wlp/usr/servers/betfaces/logs/messages.log ;;
+            *) log=.${{ matrix.runtime }}/node-8080.log ;;
+          esac
+          slip=false
+          if grep -q '"slip' src/main/java/it/betfaces/web/Subscription.java; then slip=true; fi
+          java -Xmx1g scripts/load/Load.java "$pid" "$log" 45 $slip 500 1000 2000 5000
+      - name: Server errors
+        if: always()
+        run: |
+          scripts/${{ matrix.runtime }}.sh stop
+          grep -hE -A6 'SEVERE|ERROR| E |OutOfMemory' .${{ matrix.runtime }}/node-8080.log | head -n 60 || true
