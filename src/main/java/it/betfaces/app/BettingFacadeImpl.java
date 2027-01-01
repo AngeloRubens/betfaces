@@ -9,6 +9,7 @@ import java.util.Map;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import it.betfaces.bet.Offer;
 import it.betfaces.bet.Bet;
 import it.betfaces.bet.BettingService;
 import it.betfaces.bet.Pick;
@@ -87,16 +88,14 @@ public class BettingFacadeImpl implements BettingFacade {
 
     private static SlipQuote.Line line(Pick pick, Match match, boolean takeHigher) {
         if (match == null) {
-            return new SlipQuote.Line(pick, Texts.label(pick.selection(), Selection.GOALS_LINE), 0,
-                    SlipQuote.State.FINISHED);
+            return new SlipQuote.Line(pick, null, null, Selection.GOALS_LINE, 0, SlipQuote.State.FINISHED);
         }
-        String name = match.home() + " - " + match.away() + " \u2014 " + Texts.label(pick.selection(), match.line());
         int current = match.odds().getOrDefault(pick.selection(), 0);
         SlipQuote.State state = match.finished() ? SlipQuote.State.FINISHED
                 : current == 0 ? SlipQuote.State.SUSPENDED
                 : !BettingService.takes(current, pick.odds(), takeHigher) ? SlipQuote.State.CHANGED
                 : current == pick.odds() ? SlipQuote.State.OK : SlipQuote.State.UP;
-        return new SlipQuote.Line(pick, name, current, state);
+        return new SlipQuote.Line(pick, match.home(), match.away(), match.line(), current, state);
     }
 
     @Override
@@ -108,9 +107,9 @@ public class BettingFacadeImpl implements BettingFacade {
 
     @Override
     public ClaimResult claim(String player, Claim request) {
-        Rewards.Offer offer = request.kind() == null ? null : Rewards.find(request.kind(), request.code());
+        Offer offer = request.kind() == null ? null : Rewards.find(request.kind(), request.code());
         if (offer == null) {
-            return new ClaimResult(request.kind() == Rewards.Kind.COUPON ? Outcome.UNKNOWN_COUPON : Outcome.INVALID, 0);
+            return new ClaimResult(request.kind() == Offer.Kind.COUPON ? Outcome.UNKNOWN_COUPON : Outcome.INVALID, 0);
         }
         return switch (rewards.claim(player, offer)) {
             case GRANTED -> new ClaimResult(Outcome.GRANTED, offer.amount());

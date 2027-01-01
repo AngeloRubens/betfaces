@@ -22,17 +22,19 @@ final class SlipJson {
         boolean blocked = false;
         boolean acceptable = false;
         for (SlipQuote.Line line : quote.lines()) {
+            String label = Texts.label(line.pick().selection(), line.line());
+            String name = line.home() == null ? label : line.home() + " - " + line.away() + " \u2014 " + label;
             lines.add(Json.createObjectBuilder()
                     .add("match", line.pick().matchId())
                     .add("selection", line.pick().selection().name())
-                    .add("text", Texts.get("slip.line", line.name(), Texts.price(line.odds())))
+                    .add("text", Texts.get("slip.line", name, Texts.price(line.odds())))
                     .add("odds", line.odds())
                     .add("current", line.current()));
             blocked |= line.state().blocks();
             acceptable |= line.state() == SlipQuote.State.CHANGED;
             String note = note(line);
             if (note != null) {
-                notes.add(quote.lines().size() > 1 ? line.name() + ": " + note : note);
+                notes.add(quote.lines().size() > 1 ? name + ": " + note : note);
             }
         }
         String total = quote.lines().size() > 1

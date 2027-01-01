@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import org.omnifaces.util.Messages;
 
+import it.betfaces.bet.Offer;
 import it.betfaces.app.BettingFacade;
 import it.betfaces.app.Claim;
 import it.betfaces.app.ClaimResult;
@@ -25,12 +26,12 @@ public class PromotionsView {
 
     private String code;
 
-    public java.util.List<Rewards.Offer> getCoupons() {
-        return Rewards.offers().stream().filter(offer -> offer.kind() == Rewards.Kind.COUPON).toList();
+    public java.util.List<Offer> getCoupons() {
+        return Rewards.offers().stream().filter(offer -> offer.kind() == Offer.Kind.COUPON).toList();
     }
 
-    public java.util.List<Rewards.Offer> getPrizes() {
-        return Rewards.offers().stream().filter(offer -> offer.kind() == Rewards.Kind.PRIZE).toList();
+    public java.util.List<Offer> getPrizes() {
+        return Rewards.offers().stream().filter(offer -> offer.kind() == Offer.Kind.PRIZE).toList();
     }
 
     public long getWelcomeAmount() {
@@ -42,22 +43,22 @@ public class PromotionsView {
     }
 
     public void welcome() {
-        claim(Rewards.Kind.WELCOME, "");
+        claim(Offer.Kind.WELCOME, "");
     }
 
     public void daily() {
-        claim(Rewards.Kind.DAILY, "");
+        claim(Offer.Kind.DAILY, "");
     }
 
     public void coupon() {
-        claim(Rewards.Kind.COUPON, code);
+        claim(Offer.Kind.COUPON, code);
     }
 
     public void prize(String prize) {
-        claim(Rewards.Kind.PRIZE, prize);
+        claim(Offer.Kind.PRIZE, prize);
     }
 
-    private void claim(Rewards.Kind kind, String value) {
+    private void claim(Offer.Kind kind, String value) {
         ClaimResult result = betting.claim((String) request.getAttribute(IdentityFilter.USER), new Claim(kind, value));
         if (result.outcome().accepted()) {
             Messages.addGlobalInfo(Texts.of(result));

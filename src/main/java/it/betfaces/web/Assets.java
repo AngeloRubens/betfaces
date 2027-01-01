@@ -15,7 +15,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.servlet.ServletContext;
 
-import it.betfaces.feed.SimulatedFeed;
+import it.betfaces.feed.Teams;
 
 /** The version put on the URLs of our own resources: it changes with their content, alike on every node. */
 @Named("assets")
@@ -36,7 +36,7 @@ public class Assets {
         CRC32 sum = new CRC32();
         MODULES.forEach(name -> add(sum, "app/" + name + ".js"));
         List.of("app/app.css", "app/tokens.css").forEach(name -> add(sum, name));
-        SimulatedFeed.cities().forEach(city -> add(sum, "crests/" + city.toLowerCase(Locale.ROOT) + ".svg"));
+        Teams.cities().forEach(city -> add(sum, "crests/" + city.toLowerCase(Locale.ROOT) + ".svg"));
         version = Long.toHexString(sum.getValue());
     }
 

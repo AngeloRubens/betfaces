@@ -29,10 +29,11 @@ public record SlipQuote(List<Line> lines, long total, long payout) implements Se
 
     /**
      * @param pick as asked, with the agreed price
-     * @param name match and outcome in words
+     * @param home the team or player at home, null for a match that is not known
+     * @param line the total the over and under are about, as in {@code Match}
      * @param current the price on offer, 0 when there is none
      */
-    public record Line(Pick pick, String name, int current, State state) implements Serializable {
+    public record Line(Pick pick, String home, String away, int line, int current, State state) implements Serializable {
 
         /** The price the bet would be placed at, were this line accepted as it stands. */
         public int odds() {

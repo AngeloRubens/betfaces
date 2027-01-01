@@ -14,7 +14,7 @@ import it.betfaces.app.Texts;
 import it.betfaces.feed.Match;
 import it.betfaces.feed.Selection;
 import it.betfaces.feed.Sport;
-import it.betfaces.feed.SimulatedFeed;
+import it.betfaces.feed.Teams;
 
 /** The board of the page, the same for everyone. */
 @Named("board")
@@ -94,7 +94,7 @@ public class BoardView {
     }
 
     public List<String> getCities() {
-        return SimulatedFeed.cities();
+        return Teams.cities();
     }
 
 }

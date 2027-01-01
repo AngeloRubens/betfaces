@@ -58,26 +58,26 @@ class RewardsTest {
     private final BettingService betting = new BettingService(feed, store, clock);
     private final Rewards rewards = new Rewards(betting, store, clock);
 
-    private Rewards.Result claim(String user, Rewards.Kind kind, String code) {
+    private Rewards.Result claim(String user, Offer.Kind kind, String code) {
         return rewards.claim(user, Rewards.find(kind, code));
     }
 
     @Test
     void eachBonusAndCouponIsGivenOnce() {
-        assertEquals(Rewards.Result.GRANTED, claim("u", Rewards.Kind.WELCOME, ""));
-        assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Rewards.Kind.WELCOME, "other"));
-        assertEquals(Rewards.Result.GRANTED, claim("u", Rewards.Kind.COUPON, " faces25 "));
-        assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Rewards.Kind.COUPON, "FACES25"));
-        assertNull(Rewards.find(Rewards.Kind.COUPON, "FACES26"));
-        assertNull(Rewards.find(Rewards.Kind.COUPON, null));
+        assertEquals(Rewards.Result.GRANTED, claim("u", Offer.Kind.WELCOME, ""));
+        assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Offer.Kind.WELCOME, "other"));
+        assertEquals(Rewards.Result.GRANTED, claim("u", Offer.Kind.COUPON, " faces25 "));
+        assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Offer.Kind.COUPON, "FACES25"));
+        assertNull(Rewards.find(Offer.Kind.COUPON, "FACES26"));
+        assertNull(Rewards.find(Offer.Kind.COUPON, null));
         assertEquals(1_225, store.balance("u"));
     }
 
     @Test
     void theDailyBonusComesBackTheNextDayWithoutPilingUp() {
         for (int day = 0; day < 3; day++) {
-            assertEquals(Rewards.Result.GRANTED, claim("u", Rewards.Kind.DAILY, ""));
-            assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Rewards.Kind.DAILY, ""));
+            assertEquals(Rewards.Result.GRANTED, claim("u", Offer.Kind.DAILY, ""));
+            assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Offer.Kind.DAILY, ""));
             clock.now = clock.now.plus(Duration.ofDays(1));
         }
         assertEquals(1_150, store.balance("u"));
@@ -89,7 +89,7 @@ class RewardsTest {
         try (var pool = Executors.newFixedThreadPool(8)) {
             var results = pool.invokeAll(IntStream.range(0, 200)
                     .<java.util.concurrent.Callable<Rewards.Result>>mapToObj(
-                            i -> () -> claim("u", Rewards.Kind.WELCOME, "")).toList());
+                            i -> () -> claim("u", Offer.Kind.WELCOME, "")).toList());
             long granted = 0;
             for (var result : results) {
                 granted += result.get() == Rewards.Result.GRANTED ? 1 : 0;
@@ -118,26 +118,26 @@ class RewardsTest {
             betting.bets("u");
         }
         assertEquals(0, betting.bets("u").stream().filter(bet -> bet.status() == Bet.Status.WON).count());
-        assertEquals(Rewards.Result.GRANTED, claim("u", Rewards.Kind.PRIZE, Rewards.FIRST_WIN));
-        assertEquals(Rewards.Result.NOT_ELIGIBLE, claim("u", Rewards.Kind.PRIZE, Rewards.ACCUMULATOR_WIN));
+        assertEquals(Rewards.Result.GRANTED, claim("u", Offer.Kind.PRIZE, Rewards.FIRST_WIN));
+        assertEquals(Rewards.Result.NOT_ELIGIBLE, claim("u", Offer.Kind.PRIZE, Rewards.ACCUMULATOR_WIN));
     }
 
     @Test
     void newPlayersBeyondTheLimitAreTurnedAway() {
         for (int i = 0; i < 3; i++) {
-            assertEquals(Rewards.Result.GRANTED, claim("u" + i, Rewards.Kind.WELCOME, ""));
+            assertEquals(Rewards.Result.GRANTED, claim("u" + i, Offer.Kind.WELCOME, ""));
         }
-        assertEquals(Rewards.Result.STORE_FULL, claim("late", Rewards.Kind.WELCOME, ""));
+        assertEquals(Rewards.Result.STORE_FULL, claim("late", Offer.Kind.WELCOME, ""));
     }
 
     @Test
     void aPrizeNeedsTheWinItIsNamedAfter() {
-        assertEquals(Rewards.Result.NOT_ELIGIBLE, claim("u", Rewards.Kind.PRIZE, Rewards.FIRST_WIN));
+        assertEquals(Rewards.Result.NOT_ELIGIBLE, claim("u", Offer.Kind.PRIZE, Rewards.FIRST_WIN));
         betting.place("u", "00000000-0000-4000-8000-000000000001", "0-1", Selection.HOME, 200, 10);
         clock.now = T0.plusSeconds(120);
-        assertEquals(Rewards.Result.GRANTED, claim("u", Rewards.Kind.PRIZE, Rewards.FIRST_WIN));
-        assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Rewards.Kind.PRIZE, Rewards.FIRST_WIN));
-        assertEquals(Rewards.Result.NOT_ELIGIBLE, claim("u", Rewards.Kind.PRIZE, Rewards.ACCUMULATOR_WIN));
+        assertEquals(Rewards.Result.GRANTED, claim("u", Offer.Kind.PRIZE, Rewards.FIRST_WIN));
+        assertEquals(Rewards.Result.ALREADY_CLAIMED, claim("u", Offer.Kind.PRIZE, Rewards.FIRST_WIN));
+        assertEquals(Rewards.Result.NOT_ELIGIBLE, claim("u", Offer.Kind.PRIZE, Rewards.ACCUMULATOR_WIN));
         assertEquals(1_060, store.balance("u"));
     }
 }

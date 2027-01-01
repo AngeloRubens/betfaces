@@ -14,21 +14,15 @@ import java.util.Set;
  */
 public final class Rewards {
 
-    public enum Kind { WELCOME, DAILY, COUPON, PRIZE }
-
     public enum Result { GRANTED, ALREADY_CLAIMED, UNKNOWN_COUPON, NOT_ELIGIBLE, STORE_FULL }
-
-    /** A reward on offer: {@code code} tells coupons and prizes apart. */
-    public record Offer(Kind kind, String code, long amount) implements java.io.Serializable {
-    }
 
     public static final long WELCOME = 200;
     public static final long DAILY = 50;
     public static final String FIRST_WIN = "FIRST_WIN";
     public static final String ACCUMULATOR_WIN = "ACCUMULATOR_WIN";
     /** Demo codes, shown on the page to whoever wants to try them. */
-    private static final List<Offer> COUPONS = List.of(new Offer(Kind.COUPON, "BENVENUTO100", 100),
-            new Offer(Kind.COUPON, "TRIPLETTA50", 50), new Offer(Kind.COUPON, "FACES25", 25));
+    private static final List<Offer> COUPONS = List.of(new Offer(Offer.Kind.COUPON, "BENVENUTO100", 100),
+            new Offer(Offer.Kind.COUPON, "TRIPLETTA50", 50), new Offer(Offer.Kind.COUPON, "FACES25", 25));
     private static final Map<String, Long> PRIZES = Map.of(FIRST_WIN, 50L, ACCUMULATOR_WIN, 100L);
     /** The day changes at midnight of the players the texts are written for. */
     private static final ZoneId ZONE = ZoneId.of("Europe/Rome");
@@ -46,11 +40,11 @@ public final class Rewards {
     /** Everything there is to claim, the same for everyone. */
     public static List<Offer> offers() {
         var all = new java.util.ArrayList<Offer>();
-        all.add(new Offer(Kind.WELCOME, "", WELCOME));
-        all.add(new Offer(Kind.DAILY, "", DAILY));
+        all.add(new Offer(Offer.Kind.WELCOME, "", WELCOME));
+        all.add(new Offer(Offer.Kind.DAILY, "", DAILY));
         all.addAll(COUPONS);
-        all.add(new Offer(Kind.PRIZE, FIRST_WIN, PRIZES.get(FIRST_WIN)));
-        all.add(new Offer(Kind.PRIZE, ACCUMULATOR_WIN, PRIZES.get(ACCUMULATOR_WIN)));
+        all.add(new Offer(Offer.Kind.PRIZE, FIRST_WIN, PRIZES.get(FIRST_WIN)));
+        all.add(new Offer(Offer.Kind.PRIZE, ACCUMULATOR_WIN, PRIZES.get(ACCUMULATOR_WIN)));
         return List.copyOf(all);
     }
 
@@ -63,16 +57,16 @@ public final class Rewards {
     }
 
     /** The offer a request names, however the code was typed; null if there is none. */
-    public static Offer find(Kind kind, String code) {
+    public static Offer find(Offer.Kind kind, String code) {
         String wanted = code == null || code.length() > 40 ? "" : code.strip().toUpperCase(Locale.ROOT);
         return offers().stream()
                 .filter(offer -> offer.kind() == kind
-                        && (kind == Kind.WELCOME || kind == Kind.DAILY || offer.code().equals(wanted)))
+                        && (kind == Offer.Kind.WELCOME || kind == Offer.Kind.DAILY || offer.code().equals(wanted)))
                 .findFirst().orElse(null);
     }
 
     public Result claim(String user, Offer offer) {
-        if (offer.kind() == Kind.PRIZE && !store.claims(user).contains(claim(offer)) && !earned(user, offer.code())) {
+        if (offer.kind() == Offer.Kind.PRIZE && !store.claims(user).contains(claim(offer)) && !earned(user, offer.code())) {
             return Result.NOT_ELIGIBLE;
         }
         return switch (store.grant(user, claim(offer), offer.amount())) {

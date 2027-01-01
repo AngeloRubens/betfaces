@@ -7,7 +7,6 @@ import it.betfaces.bet.Bet;
 import it.betfaces.bet.BettingService;
 import it.betfaces.feed.Match;
 import it.betfaces.feed.Selection;
-import it.betfaces.feed.SimulatedFeed;
 
 /**
  * The wording of codes and numbers, the same through every way in. The words themselves are in
@@ -57,7 +56,7 @@ public final class Texts {
         return switch (match.sport()) {
             case FOOTBALL -> String.valueOf(match.minute());
             case TENNIS -> get("board.set", match.homeGoals() + match.awayGoals() + 1);
-            case BASKETBALL -> get("board.quarter", Math.min(4, match.minute() / SimulatedFeed.QUARTER + 1));
+            case BASKETBALL -> get("board.quarter", Math.min(4, match.minute() / Match.QUARTER + 1));
         };
     }
 

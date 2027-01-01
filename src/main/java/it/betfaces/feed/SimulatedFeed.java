@@ -19,22 +19,16 @@ public final class SimulatedFeed implements OddsFeed {
     static final int SECONDS_PER_MINUTE = 4;
     static final int FULL_TIME = 90;
     /** A basketball match is played in this many stretches, of the length of a football minute. */
-    static final int STEPS = 90;
-    public static final int QUARTER = 23;
+    static final int STEPS = Match.STEPS;
+    public static final int QUARTER = Match.QUARTER;
     static final int CYCLE_SECONDS = FULL_TIME * SECONDS_PER_MINUTE + 60;
     /** Match minutes during which betting stays closed after a goal. */
     static final int SUSPENSION = 2;
     private static final double MARGIN = 1.06;
     private static final int MAX_GOALS = 12;
 
-    private static final String[] CITIES = {"Borgoverde", "Portoluna", "Valchiara", "Roccaferro",
-            "Montesole", "Lagorosso", "Pietralta", "Fiumenero", "Castelvento", "Marinella",
-            "Serravalle", "Collebruno"};
+    private static final String[] CITIES = Teams.cities().toArray(String[]::new);
     private static final String[] CLUBS = {"Atletico", "Virtus", "Real", "Sporting", "Dinamo"};
-
-    public static List<String> cities() {
-        return List.of(CITIES);
-    }
 
     private final long seed;
     private final int football;

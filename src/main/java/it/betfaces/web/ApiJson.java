@@ -11,6 +11,7 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonValue;
 
+import it.betfaces.bet.Offer;
 import it.betfaces.app.Claim;
 import it.betfaces.app.ClaimResult;
 import it.betfaces.app.PlaceBet;
@@ -21,7 +22,6 @@ import it.betfaces.app.Wallet;
 import it.betfaces.bet.Bet;
 import it.betfaces.bet.Leg;
 import it.betfaces.bet.Pick;
-import it.betfaces.bet.Rewards;
 
 /** Wire format of the API. */
 final class ApiJson {
@@ -88,7 +88,7 @@ final class ApiJson {
     static Optional<Claim> claim(String body) {
         try (JsonReader reader = Json.createReader(new StringReader(body))) {
             JsonObject object = reader.readObject();
-            return Optional.of(new Claim(Rewards.Kind.valueOf(object.getString("kind")), object.getString("code", "")));
+            return Optional.of(new Claim(Offer.Kind.valueOf(object.getString("kind")), object.getString("code", "")));
         }
         // As above, or a kind there is not.
         catch (RuntimeException e) {
