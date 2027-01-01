@@ -160,6 +160,8 @@
                     </p:outputPanel>
                     <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet" global="false"/>
                     <p:poll id="poll" interval="2" process="@this" update="wallet" global="false"/>
+                    <!-- Without a handler of its own PrimeFaces leaves the board for the error page when a request fails. -->
+                    <p:ajaxExceptionHandler id="trouble" onexception="void 0;"/>
                 </h:form>
                 </div>
                 <div id="promos">

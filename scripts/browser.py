@@ -367,6 +367,20 @@ def slip_features():
     bet_again()
 
 
+def failed_request():
+    """A request that fails must not take the player away from the board."""
+    driver.get("http://localhost:8080/")
+    loaded()
+    js("""window.attempts = 0;
+          XMLHttpRequest.prototype.send = function () {
+              window.attempts++;
+              setTimeout(() => this.onerror && this.onerror(), 10);
+          };""")
+    WebDriverWait(driver, 8).until(lambda d: js("return window.attempts") >= 2)
+    time.sleep(1)
+    assert js("return !!document.getElementById('board')"), "a failed request takes the player away from the board"
+
+
 def blocked_storage():
     """A browser may refuse all storage: the slip and the live board must work without it."""
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
@@ -507,6 +521,8 @@ try:
     errors = [entry for entry in driver.get_log("browser") if entry["level"] == "SEVERE"]
     assert not errors, errors
     driver.save_screenshot("board.png")
+    driver.switch_to.new_window("tab")
+    failed_request()
     driver.switch_to.new_window("tab")
     blocked_storage()
     driver.switch_to.new_window("tab")
