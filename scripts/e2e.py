@@ -171,7 +171,42 @@ def channel_checks():
     assert all(slots_of(m) <= {0, 1, 12} for m in messages), "a match nobody asked for"
     assert any(m["full"] for m in messages[1:]), "no periodic snapshot"
     moved = [match for m in messages if not m["full"] for match in m["matches"] if "home" not in match]
+    for _ in range(40):  # a quiet stretch: wait for something to move
+        if moved:
+            break
+        message = channel.receive()
+        if not message["full"]:
+            moved = [match for match in message["matches"] if "home" not in match]
     assert moved and all("labels" not in match for match in moved), "names are sent again: %s" % moved[:2]
+    # The slip goes the same way: any node prices it, by the rules that judge the bet.
+    channel.subscribe(everything)  # three matches may all be closed at once; the whole board is not
+    for attempt in range(1, 7):  # a market may be suspended, or a match may end, while asked about
+        channel.send("resync")
+        fresh = channel.until(lambda m: m["full"] and m["matches"])
+        open_now = [match for match in fresh["matches"] if match["odds"]]
+        if not open_now:
+            time.sleep(2)
+            continue
+        entry = open_now[0]
+        choice = next(iter(entry["odds"]))
+
+        def slip(revision, agreed, higher):
+            return json.dumps({"slip": {"rev": revision, "higher": higher, "stake": 10, "picks": [
+                {"match": entry["id"], "selection": choice, "agreed": agreed}]}}, separators=(",", ":"))
+
+        said = []
+        for node_channel in (channel, Channel(B)):
+            node_channel.send(slip(attempt, 1, True))
+            said.append(node_channel.until(lambda m: "slip" in m and m["slip"]["rev"] == attempt)["slip"])
+        if not any(s["blocked"] for s in said):
+            break
+    assert all(not s["blocked"] and s["lines"][0]["odds"] > 1 and s["win"] for s in said), said
+    channel.send(slip(8, 999999, False))
+    answer = channel.until(lambda m: "slip" in m and m["slip"]["rev"] == 8, 3)["slip"]
+    assert answer["blocked"] and answer["acceptable"], answer
+    channel.send('{"slip":{"rev":9,"higher":true,"stake":10,"picks":[]}}')
+    channel.until(lambda m: "slip" in m and m["slip"]["rev"] == 9, 3)
+    channel.subscribe([0, 1, 12])
     channel.subscribe([0, 20])
     added = channel.until(lambda m: whole(m, 20))
     later = [channel.receive() for _ in range(3)]

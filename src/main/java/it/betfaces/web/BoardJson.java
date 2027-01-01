@@ -1,23 +1,27 @@
 package it.betfaces.web;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.json.Json;
+import jakarta.json.JsonBuilderFactory;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
-import it.betfaces.app.Texts;
-import it.betfaces.feed.Match;
+import it.betfaces.domain.feed.Match;
 
 /** Wire format of the live board: the whole of it for the API, matches and messages for the channels. */
-final class BoardJson {
+public final class BoardJson {
+
+    /** {@code Json.createObjectBuilder()} looks the provider up at every call: too dear for each client each second. */
+    private static final JsonBuilderFactory JSON = Json.createBuilderFactory(Map.of());
 
     private BoardJson() {
     }
 
-    static String of(List<Match> matches) {
-        JsonArrayBuilder array = Json.createArrayBuilder();
+    public static String of(List<Match> matches) {
+        JsonArrayBuilder array = JSON.createArrayBuilder();
         matches.forEach(match -> array.add(object(match)));
         return array.build().toString();
     }
@@ -26,17 +30,17 @@ final class BoardJson {
     private static final List<String> MOVING = List.of("clock", "detail", "score", "finished", "suspended", "odds");
 
     /** A match as last computed: its members, to tell what moved, and the whole of it written out. */
-    record Written(JsonObject members, String whole) {
+    public record Written(JsonObject members, String whole) {
 
         /**
          * What a client that holds {@code before} needs: nothing (null), the members that moved, or the
          * whole match if another one has taken the slot.
          */
-        String since(Written before) {
+        public String since(Written before) {
             if (before == null || !before.members.get("id").equals(members.get("id"))) {
                 return whole;
             }
-            JsonObjectBuilder moved = Json.createObjectBuilder()
+            JsonObjectBuilder moved = JSON.createObjectBuilder()
                     .add("slot", members.get("slot"))
                     .add("id", members.get("id"));
             boolean any = false;
@@ -50,20 +54,21 @@ final class BoardJson {
         }
     }
 
-    static Written write(Match match) {
+    public static Written write(Match match) {
         JsonObject members = object(match).build();
         return new Written(members, members.toString());
     }
 
     /** A message around matches already written; {@code full} when it holds all a client asked for. */
-    static String message(long seq, boolean full, List<String> matches) {
-        return "{\"seq\":" + seq + ",\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]}";
+    public static String message(long seq, boolean full, List<String> matches, String slip) {
+        return "{\"seq\":" + seq + ",\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]"
+                + (slip == null ? "" : ",\"slip\":" + slip) + "}";
     }
 
     private static JsonObjectBuilder object(Match match) {
-        JsonObjectBuilder odds = Json.createObjectBuilder();
+        JsonObjectBuilder odds = JSON.createObjectBuilder();
         match.odds().forEach((selection, price) -> odds.add(selection.name(), price));
-        return Json.createObjectBuilder()
+        return JSON.createObjectBuilder()
                     .add("slot", match.slot())
                     .add("id", match.id())
                     .add("home", match.home())
@@ -81,7 +86,7 @@ final class BoardJson {
     }
 
     private static JsonObjectBuilder labels(Match match) {
-        JsonObjectBuilder labels = Json.createObjectBuilder();
+        JsonObjectBuilder labels = JSON.createObjectBuilder();
         match.sport().selections().forEach(s -> labels.add(s.name(), Texts.label(s, match.line())));
         return labels;
     }

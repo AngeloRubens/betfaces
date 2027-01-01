@@ -10,6 +10,7 @@ import time
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -51,6 +52,7 @@ WIRE = """
             if (wire.mute || wire.last !== socket) { return; }
             if (wire.drop > 0) { wire.drop--; return; }
             const message = JSON.parse(event.data);
+            if (wire.noslip) { delete message.slip; }
             message.matches = message.matches.filter(m => !wire.hold[m.slot] && !(wire.freeze && seen[m.slot]));
             message.matches.forEach(m => { wire.got.push(m.slot); seen[m.slot] = m.home !== undefined; });
             if (socket.onmessage) { socket.onmessage({data: JSON.stringify(message)}); }
@@ -72,6 +74,15 @@ const rows = [...document.querySelectorAll('#board tbody tr')]
     .map(r => r.querySelector('button.price:not([disabled])')).filter(b => b);
 return [rows[0], rows[rows.length - 1]];
 """
+
+
+def settle():
+    """Until the server has said what the slip, as it is now, is worth."""
+    WebDriverWait(driver, 5).until(lambda d: js("return document.getElementById('slip').dataset.quoted === 'true'"))
+
+
+def sport(name):
+    js("document.querySelector('.sports input[value=%s]').closest('.sports > div').click()" % name)
 
 
 def balance():
@@ -118,7 +129,7 @@ def rows_stacked():
         });
         return boxes.some(b => !b.one || b.img.right > b.text.left + 1 || b.img.bottom < b.text.top || b.img.top > b.text.bottom)
             || boxes[1].text.top < boxes[0].text.bottom - 1;
-    }).map(row => row.dataset.names)""")
+    }).map(row => row.dataset.home)""")
     assert not wrong, "teams not stacked beside their crests: %s" % wrong[:3]
 
 
@@ -131,16 +142,25 @@ def layout():
     visible = "return [...document.querySelectorAll('.league')].filter(l => !l.hidden).length"
     leagues = js(visible)
     assert leagues == 4, leagues
-    assert js("return [...document.querySelectorAll('.sports button')].map(b => b.dataset.sport)") == [
+    assert js("return [...document.querySelectorAll('.sports input')].map(i => i.value)") == [
         "all", "football", "tennis", "basketball"]
-    buttons = driver.find_elements(By.CSS_SELECTOR, ".sports button")
+    assert js("return document.querySelectorAll('.sports svg').length") == 4, "the drawings of the sports are gone"
+    stacked = js("""return [...document.querySelectorAll('.sports > div')].map(b =>
+        [b.getBoundingClientRect().top, b.scrollWidth - b.clientWidth])""")
+    assert [top for top, cut in stacked] == sorted({top for top, cut in stacked}) and all(cut <= 0 for top, cut in stacked), \
+        "the sports are not a list with whole names: %s" % stacked
+    buttons = driver.find_elements(By.CSS_SELECTOR, ".sports > div")
     buttons[1].click()
     assert js("return [...document.querySelectorAll('.league')].every(l => l.hidden === (l.dataset.sport !== 'football'))")
-    assert buttons[1].get_attribute("aria-pressed") == "true", "the chosen sport is not marked"
-    for button, sport in zip(buttons[2:], ("tennis", "basketball")):
+    assert "p-state-active" in buttons[1].get_attribute("class"), "the chosen sport is not marked"
+    reload()
+    assert js("return [...document.querySelectorAll('.league')].every(l => l.hidden === (l.dataset.sport !== 'football'))"), \
+        "the sport was forgotten on reload"
+    buttons = driver.find_elements(By.CSS_SELECTOR, ".sports > div")
+    for button, name in zip(buttons[2:], ("tennis", "basketball")):
         button.click()
         shown = js("return [...document.querySelectorAll('.league')].filter(l => !l.hidden).map(l => l.dataset.sport)")
-        assert shown == [sport], shown
+        assert shown == [name], shown
     buttons[0].click()
     assert js(visible) == leagues, "not every sport came back"
     driver.save_screenshot("desktop.png")
@@ -213,12 +233,20 @@ def rows(condition):
 
 def asked():
     """The slots of the last subscription sent."""
-    return json.loads(js("return window.wire.sent.filter(d => d !== 'resync').pop()"))["slots"]
+    return json.loads(js('''return window.wire.sent.filter(d => d.startsWith('{"slots"')).pop()'''))["slots"]
 
 
 def stale(slot):
     return js("const row = %s; return row.classList.contains('stale')"
               " && [...row.querySelectorAll('button.price')].every(b => b.disabled)" % (ROW % slot))
+
+
+def eventually(holds, what):
+    """Waits through a closed market for what is expected of the slip."""
+    try:
+        WebDriverWait(driver, 20).until(lambda d: holds())
+    except TimeoutException:
+        raise AssertionError("%s: %r %r" % (what, text("#notice"), value("slip:legs")))
 
 
 def blocked():
@@ -247,20 +275,23 @@ def only_what_is_seen():
     js("window.scrollTo({top: 0, behavior: 'instant'})")
     WebDriverWait(driver, 5).until(lambda d: last not in asked())
 
-    # A match on the slip is followed wherever the player looks, and blocks it while it is not heard.
+    # A match on the slip needs no row in sight: its price comes with the quote.
     first = seen[0]
     WebDriverWait(driver, 15).until(lambda d: not stale(first))
     first = [slot for slot in seen if js("return !!%s.querySelector('button.price:not([disabled])')" % (ROW % slot))][0]
     js("%s.querySelector('button.price:not([disabled])').click()" % (ROW % first))
+    settle()
     js("%s.scrollIntoView()" % (ROW % far[-1]))
     WebDriverWait(driver, 5).until(lambda d: far[-1] in asked())
-    time.sleep(1)
-    assert first in asked(), "the slip's match was dropped: %s" % asked()
-    js("window.wire.hold[%d] = true; window.wire.last.onclose()" % first)
-    time.sleep(3)
-    assert blocked() and t("slip.stale") in text("#notice"), "a slip whose match is not heard looks live"
-    js("window.wire.hold = {}")
-    WebDriverWait(driver, 15).until(lambda d: t("slip.stale") not in text("#notice"))
+    assert first not in asked(), "a match out of sight is still received: %s" % asked()
+    time.sleep(2)
+    settle()
+    assert t("slip.stale") not in text("#notice") and text("#slipText"), "the slip went stale out of sight"
+    js("window.wire.mute = true")
+    WebDriverWait(driver, 10).until(lambda d: t("slip.stale") in text("#notice"))
+    assert blocked(), "a slip not heard from looks live"
+    js("window.wire.mute = false")
+    WebDriverWait(driver, 20).until(lambda d: t("slip.stale") not in text("#notice"))
     clear()
     js("window.scrollTo({top: 0, behavior: 'instant'})")
     time.sleep(1)
@@ -354,6 +385,7 @@ def bet_on(condition):
             time.sleep(3)
             continue
         key = value("slip:key")
+        settle()
         matches[key] = value("slip:legs").split(":")[0]
         js("document.getElementById('slip:place').click()")
         try:
@@ -381,6 +413,7 @@ def quiet():
         clear()
         js(PRICE % "football")
         key = value("slip:key")
+        settle()
         js("document.getElementById('slip:place').click()")
         time.sleep(1.5)
         if js("return [...document.querySelectorAll('.bets li')].some(b => b.dataset.key === arguments[0])", key):
@@ -401,7 +434,7 @@ def settles_unseen():
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE})
     key = bet_on("m > 70 && m < 86")
     slot = int(matches[key].split("-")[0])
-    js("document.querySelector('.sports button[data-sport=tennis]').click()")
+    sport("tennis")
     WebDriverWait(driver, 5).until(lambda d: slot not in asked())
     time.sleep(1.5)
     js("window.wire.got = []")
@@ -413,7 +446,7 @@ def settles_unseen():
     js("window.calls = 0")
     time.sleep(10)
     assert js("return window.calls") == 0, "still asking after the bet was settled"
-    js("document.querySelector('.sports button[data-sport=all]').click()")
+    sport("all")
 
 
 def accumulator():
@@ -422,28 +455,31 @@ def accumulator():
     buttons = """const open = [...document.querySelectorAll('#board tbody tr')]
         .map(r => [...r.querySelectorAll('button.price:not([disabled])')]).filter(b => b.length > 1);"""
     js(buttons + "open[0][0].click(); open[1][0].click();")
+    settle()
     assert len(value("slip:legs").split(",")) == 2 and t("slip.accumulator", 2, "").split(":")[0] in text("#total"), value("slip:legs")
     first = value("slip:legs").split(",")
     key = value("slip:key")
     js(buttons + "open[0][1].click()")  # another outcome of the same match takes its place
+    settle()
     second = value("slip:legs").split(",")
-    assert len(second) == 2 and second[1] == first[1] and second[0] != first[0], (first, second)
+    assert len(second) == 2 and second[1].split(":")[:2] == first[1].split(":")[:2] \
+        and second[0].split(":")[:2] != first[0].split(":")[:2], (first, second)
     assert value("slip:key") != key, "a different bet under the same key"
     js("document.querySelector('.drop').click()")
-    assert value("slip:legs") == first[1] and js("return document.getElementById('total').hidden"), value("slip:legs")
+    settle()
+    assert value("slip:legs").split(":")[0] == first[1].split(":")[0] and js("return document.getElementById('total').hidden"), value("slip:legs")
     js(buttons + "open[0][0].click()")
-    cents = [int(leg.split(":")[2]) for leg in value("slip:legs").split(",")]
     js("document.querySelector('button[data-stake=\\'10\\']').click()")
-    expected = t("slip.win", min(cents[0] * cents[1] * 10 // 10000, 100000))
-    assert text("#win") == expected, (text("#win"), expected)
-    js("document.querySelectorAll('.price.picked').forEach(b => { b.dataset.odds = 10000; });")
-    js("document.querySelector('button[data-stake=\\'50\\']').click()")
-    assert text("#win") == t("slip.winMax", 100000), text("#win")
+    settle()
+    legs, win = js("return [document.getElementById('slip:legs').value, document.getElementById('win').innerText]")
+    cents = [int(leg.split(":")[2]) for leg in legs.split(",")]
+    assert win == t("slip.win", min(cents[0] * cents[1] * 10 // 10000, 100000)), (win, cents)
     for _ in range(10):  # the prices are those of the last load: a market may have moved or closed since
         reload()
         clear()
         js(buttons + "open[0][0].click(); open[1][0].click();")
         bets = js(BETS)
+        settle()
         js("document.getElementById('slip:place').click()")
         time.sleep(1.5)
         if js(BETS) == bets + 1:
@@ -452,9 +488,10 @@ def accumulator():
         raise AssertionError("no accumulator was placed: %r" % text("[id=messages]"))
     newest = js("return document.querySelector('.bets li')")
     assert len(newest.find_elements(By.CSS_SELECTOR, ".leg")) == 2 and t("wallet.accumulator", "").rstrip(" ,") in newest.text, newest.text
-    WebDriverWait(driver, 5).until(lambda d: value("slip:legs") == "")
+    WebDriverWait(driver, 5).until(lambda d: value("slip:key") == "")
     # Eight at most.
     js(buttons + "open.slice(0, 9).forEach(b => b[0].click())")
+    settle()
     assert len(value("slip:legs").split(",")) == 8 and t("slip.full", 8) in text("#notice"), value("slip:legs")
     driver.find_element(By.ID, "player").screenshot("accumulator.png")
     clear()
@@ -468,13 +505,14 @@ def lost_answer():
         js("window.betfacesClear = function () {}")
         bets = js(BETS)
         js("document.querySelector('#board tbody button.price:not([disabled])').click()")
+        settle()
         js("document.getElementById('slip:place').click()")
         time.sleep(1.5)
         if js(BETS) == bets + 1:
             break
     else:
         raise AssertionError("no bet to lose the answer of: %r" % text("[id=messages]"))
-    WebDriverWait(driver, 5).until(lambda d: value("slip:legs") == "")
+    WebDriverWait(driver, 5).until(lambda d: value("slip:key") == "")
 
 
 def bet_again():
@@ -485,8 +523,9 @@ def bet_again():
         # Chosen again at the very moment the answer empties the slip.
         js("""const clear = window.betfacesClear, b = document.querySelector('#board tbody button.price:not([disabled])');
               window.betfacesClear = function (key) { clear(key); window.answered = key; b.click(); };
-              b.click();
-              document.getElementById('slip:place').click();
+              b.click();""")
+        settle()
+        js("""document.getElementById('slip:place').click();
               window.before = [sessionStorage.getItem('betfaces.slip'), sessionStorage.getItem('betfaces.sent')];""")
         time.sleep(3.5)
         if js("return window.answered"):
@@ -503,43 +542,72 @@ def bet_again():
             };"""):
         js("""const s = JSON.parse(arguments[0]);
               s.key = '00000000-0000-4000-8000-000000000000';
-              s.picks.push(Object.assign({}, s.picks[0], {matchId: 'later'}));
+              s.picks.push(Object.assign({}, s.picks[0], {matchId: '1-1'}));
               sessionStorage.setItem('betfaces.slip', JSON.stringify(s));
               sessionStorage.setItem('betfaces.sent', arguments[1] || '{}');""", slip, sent)
         added = driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": script})
         reload()
-        WebDriverWait(driver, 8).until(lambda d: value("slip:legs").startswith("later:") and "," not in value("slip:legs"))
+        WebDriverWait(driver, 8).until(lambda d: value("slip:legs").startswith("1-1:") and "," not in value("slip:legs"))
         driver.execute_cdp_cmd("Page.removeScriptToEvaluateOnNewDocument", added)
     clear()
 
 
+def agreed_at(cents):
+    """Reloads with the player having agreed to another price than the one on offer."""
+    js("""const s = JSON.parse(sessionStorage.getItem('betfaces.slip')); s.picks[0].agreed = arguments[0];
+          sessionStorage.setItem('betfaces.slip', JSON.stringify(s))""", cents)
+    reload()
+    settle()
+
+
 def slip_features():
-    """What the slip does on its own, with the live push stopped so that the test sets the prices."""
-    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE + "window.wire.freeze = true;"})
+    """What the slip does on its own and what the server says of it."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE})
     reload()
     clear()
-    assert js("return document.getElementById('slip:higher').checked"), "better prices are not taken by default"
-    js("document.getElementById('slip:higher').click()")  # first, what the slip does when it has to ask
+    assert js("return document.getElementById('slip:higher_input').checked"), "better prices are not taken by default"
+    js("document.getElementById('slip:higher_input').click()")  # first, what the slip does when it has to ask
     button = "document.querySelector('#board tbody button.price:not([disabled])')"
     js(button + ".click()")
     assert js("return " + button + ".classList.contains('picked')"), "the chosen price is not marked"
-    agreed = odds()
     field = driver.find_element(By.ID, "slip:stake_input")
     driver.execute_script("arguments[0].select()", field)
     field.send_keys("1000")
     assert js("return JSON.parse(sessionStorage.getItem('betfaces.slip')).stake") == 1000, "1,000 was read as 1"
+    driver.execute_script("arguments[0].select()", field)
+    field.send_keys(Keys.BACKSPACE)  # nothing staked: nothing to bet
+    eventually(lambda: t("outcome.BAD_STAKE", 500) in text("#notice") and blocked(), "an empty stake can be bet")
+    assert js("return betfacesReady()") is False and not text("#win"), text("#win")
     js("document.querySelector('button[data-stake=\\'50\\']').click()")
-    assert text("#win") == t("slip.win", 50 * agreed // 100), text("#win")
+    settle()
+    legs, win = js("return [document.getElementById('slip:legs').value, document.getElementById('win').innerText]")
+    assert win == t("slip.win", 50 * int(legs.split(":")[2]) // 100), (win, legs)
 
-    def move(odds):
-        js(button + ".dataset.odds = arguments[0]", str(odds) if odds else "")
-        js("document.getElementById('slip').dispatchEvent(new Event('change'))")
+    # Nothing is bet on a total of before: while the server has not spoken of this slip, Gioca stands still.
+    js("window.wire.noslip = true")
+    js("""[...document.querySelectorAll('#board tbody tr')].filter(r => !r.querySelector('button.picked'))
+        .map(r => r.querySelector('button.price:not([disabled])')).filter(b => b)[0].click()""")
+    time.sleep(1)
+    assert blocked() and js("return betfacesReady()") is False and value("slip:legs") == "", "a slip nobody priced can be bet"
+    js("window.wire.noslip = false")
+    js("document.querySelector('button[data-stake=\\'10\\']').click()")
+    settle()
+    # Priced again; the box is unticked here, so a price that has moved meanwhile may still stop it.
+    assert value("slip:legs"), text("#notice")
+    # What the server said on a connection that is gone is no longer its word, though the slip is the same.
+    made = js("window.wire.noslip = true; return window.wire.made.length")
+    js("window.wire.last.close()")
+    WebDriverWait(driver, 15).until(lambda d: js("return window.wire.made.length") > made and live())
+    assert js("return betfacesReady()") is False and value("slip:legs") == "", "a quote of a lost connection can be bet"
+    js("window.wire.noslip = false")
+    assert not any('"slots"' not in m and '"slip"' not in m and m != "resync" for m in js("return window.wire.sent"))
+    clear()
+    js(button + ".click()")
+    settle()
 
-    def blocked():
-        return js("return document.getElementById('slip:place').classList.contains('blocked')")
-
-    move(agreed - 1)
-    assert t("slip.changed").split(":")[0] in text("#notice") and blocked(), "a lower price went unnoticed"
+    agreed_at(99999)
+    says = lambda key: t(key).split(":")[0] in text("#notice")
+    eventually(lambda: says("slip.changed") and blocked(), "a lower price went unnoticed")
     driver.find_element(By.ID, "player").screenshot("slip.png")
     js("""window.sent = 0;
           const send = XMLHttpRequest.prototype.send;
@@ -551,36 +619,29 @@ def slip_features():
     time.sleep(1.5)
     assert js("return window.sent") == 0, "a blocked slip was sent"
     js("document.getElementById('acceptOdds').click()")
-    assert odds() == agreed - 1 and not blocked(), "the new price was not accepted"
-    move(agreed + 20)
-    assert t("slip.changed").split(":")[0] in text("#notice") and blocked(), "a higher price went unnoticed"
-    js("document.getElementById('slip:higher').click()")
-    assert odds() == agreed + 20 and not blocked(), "the better price was not taken"
-    assert t("slip.up").split(":")[0] in text("#notice"), text("#notice")
-    move(agreed + 5)
-    assert odds() == agreed + 5 and not blocked(), "a price above the agreed one was refused"
-    move(agreed - 2)
-    assert odds() == agreed + 5 and blocked(), "the box took a price below the agreed one"
-    js("document.getElementById('acceptOdds').click()")
-    move(agreed - 1)
-    assert odds() == agreed - 1 and not blocked(), "the accepted price is not the agreed one"
-    move(None)
-    assert t("slip.suspended") in text("#notice") and blocked(), "a suspended market looks open"
-    move(agreed + 20)
-    before = (value("slip:key"), text("#slipText"))
+    settle()
+    assert odds() < 99999, "the new price was not accepted"
+    agreed_at(1)  # no price is lower
+    eventually(lambda: says("slip.changed") and blocked(), "a higher price went unnoticed")
+    js("document.getElementById('slip:higher_input').click()")
+    settle()
+    eventually(lambda: odds() > 1 and not blocked() and says("slip.up"), "the better price was not taken")
+    before = (value("slip:key"), js("return document.querySelector('.pick span').textContent").rsplit(" a ", 1)[0])
     reload()
-    assert value("slip:key") == before[0], "the slip was lost on reload"
-    assert js("return document.getElementById('slip:higher').checked"), "the preference was lost on reload"
-    WebDriverWait(driver, 5).until(lambda d: value("slip:stake_input") == "50")  # the stake comes back too
-    js("document.getElementById('slip:higher').click()")
+    settle()
+    assert value("slip:key") == before[0] and text("#slipText").startswith(before[1]), "the slip was lost on reload"
+    assert js("return document.getElementById('slip:higher_input').checked"), "the preference was lost on reload"
+    WebDriverWait(driver, 5).until(lambda d: value("slip:stake_input") == "10")  # the stake comes back too
+    js("document.getElementById('slip:higher_input').click()")
     reload()
-    assert not js("return document.getElementById('slip:higher').checked"), "unticking was lost on reload"
-    js("document.getElementById('slip:higher').click()")
-    # With the box ticked the server itself takes the higher price: here the page shows one that is too low.
+    assert not js("return document.getElementById('slip:higher_input').checked"), "unticking was lost on reload"
+    js("document.getElementById('slip:higher_input').click()")
+    # With the box ticked the server itself takes the higher price, at the quote and at the bet.
     for _ in range(5):
         clear()
         bets = js(BETS)
-        js("const b = " + button + "; b.dataset.odds = Math.floor(b.dataset.odds * 0.6); b.click()")
+        js(button + ".click()")
+        agreed_at(1)  # no price is lower
         js("document.getElementById('slip:place').click()")
         time.sleep(1.5)
         if js(BETS) == bets + 1:
@@ -592,9 +653,10 @@ def slip_features():
     reload()
     assert text("#slipText") == t("slip.empty"), "a slip this page did not write was restored"
     js(button + ".click()")
-    js("""const s = JSON.parse(sessionStorage.getItem('betfaces.slip')); s.picks[0].matchId = 'gone';
+    js("""const s = JSON.parse(sessionStorage.getItem('betfaces.slip')); s.picks[0].matchId = '0-1';
           sessionStorage.setItem('betfaces.slip', JSON.stringify(s))""")
     reload()
+    settle()
     assert t("slip.finished") in text("#notice") and blocked(), "a finished match looks open"
     js("document.getElementById('remove').click()")
     assert value("slip:key") == "" and text("#slipText") == t("slip.empty"), "the slip was not emptied"
@@ -629,7 +691,7 @@ def blocked_storage():
 
 def first_visit():
     """Until the first answer has brought an identity, a bet would go to a player who is then lost."""
-    driver.delete_all_cookies()
+    new_player()
     # The first call is held back, longer than a click takes.
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
         const send = XMLHttpRequest.prototype.send;
@@ -653,6 +715,8 @@ ANSWERS = """
     window.attempts = 0;
     XMLHttpRequest.prototype.send = function () {
         window.attempts++;
+        window.bodies = (window.bodies || []).concat([[Math.round(performance.now()),
+            decodeURIComponent(String(arguments[0])).split('&').filter(p => /faces[.]source|behavior|partial[.]ajax/.test(p))]]);
         if (arguments[0] !== undefined && window.answers === 'never') { return; }
         if (window.answers === 'fail') { const me = this; setTimeout(() => me.onerror && me.onerror(), 10); return; }
         return window.sendBefore.apply(this, arguments);
@@ -662,8 +726,17 @@ HIDE = """Object.defineProperty(document, 'hidden', {configurable: true, get: ()
 SHOW = "delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));"
 
 
+def new_player():
+    """Forgets who is playing. Cookies are deleted for the page shown, and a new tab shows none."""
+    driver.get("http://localhost:8080/")
+    loaded()
+    driver.delete_all_cookies()
+    assert not driver.get_cookies(), driver.get_cookies()
+
+
 def wallet_survives_trouble():
     """A server that fails or hangs is asked again, one request at a time, and the wallet then comes."""
+    new_player()  # a bet of an earlier check would have its own timer asking
     driver.get("http://localhost:8080/")
     loaded()
     js(ANSWERS)
@@ -671,7 +744,7 @@ def wallet_survives_trouble():
     js("window.answers = 'fail'")
     js(SHOW)
     time.sleep(1)
-    assert js("return window.attempts") == 1, js("return window.attempts")
+    assert js("return window.attempts") == 1, js("return [window.attempts, window.bodies, document.hidden]")
     WebDriverWait(driver, 8).until(lambda d: js("return window.attempts") == 2)  # no open bet, and yet it asks again
     assert js("return !!document.getElementById('board')"), "a failed request takes the player away from the board"
     js("window.answers = ''")
@@ -685,6 +758,7 @@ def wallet_survives_trouble():
         clear()
         js(ANSWERS)
         js(PRICE % "football")
+        settle()
         js("document.getElementById('slip:place').click()")
         time.sleep(1)
         if js("return document.querySelectorAll('.bets li[data-status=PENDING]').length"):
@@ -731,7 +805,7 @@ def hanging_crests():
             WebDriverWait(other, 15).until(lambda d: d.execute_script(
                 "const b = document.getElementById('board'); return b && b.dataset.live === 'true'"))
             other.execute_script("document.querySelector('#board tbody button.price:not([disabled])').click()")
-            assert other.execute_script(legs), "nothing was chosen"
+            WebDriverWait(other, 5).until(lambda d: d.execute_script(legs), "nothing was chosen")
             other.execute_script("window.old = true")
             other.refresh()
             WebDriverWait(other, 10).until(lambda d: d.execute_script(legs), "the slip waits for the crests")
@@ -749,11 +823,88 @@ def play(stake):
         field = driver.find_element(By.CSS_SELECTOR, "input[id$='stake_input']")
         driver.execute_script("arguments[0].select()", field)
         field.send_keys(str(stake) + "\t")
+        settle()
         driver.find_element(By.XPATH, "//button[contains(.,'%s')]" % t("slip.play")).click()
         time.sleep(1.5)
         if t("outcome.PLACED") in text("[id=messages]") and balance() == before - stake:
             return
     raise AssertionError("no bet of %d was placed: %r" % (stake, text("[id=messages]")))
+
+
+def overridden(name, value):
+    """The page as if the server had given it another limit, before its script reads it."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE + """
+        document.addEventListener('readystatechange', () => {
+            if (document.readyState === 'interactive') {
+                document.getElementById('limits').dataset.%s = '%s';
+            }
+        });""" % (name, value)})
+    driver.get("http://localhost:8080/")
+    loaded()
+
+
+def limits_follow_java():
+    """The limits the script works by are the ones the Java sources state, and it has no others of its own."""
+    sources = pathlib.Path(__file__).resolve().parent.parent / "src/main/java/it/betfaces"
+    constant = lambda file, name: int(re.search(r"\b%s = ([0-9_]+);" % name, (sources / file).read_text())
+                                      .group(1).replace("_", ""))
+    driver.get("http://localhost:8080/")
+    loaded()
+    given = js("return {...document.getElementById('limits').dataset}")
+    assert [int(given[k]) for k in ("maxPicks", "maxSlots", "maxNumber", "pushMillis")] == [
+        constant("domain/betting/Bet.java", "MAX_LEGS"), constant("web/Protocol.java", "MAX_SLOTS"),
+        constant("domain/betting/Pick.java", "MAX_ODDS"), constant("web/Protocol.java", "PUSH_MILLIS")], given
+    driver.switch_to.new_window("tab")
+    overridden("maxSlots", 3)
+    asked = js("return window.wire.sent.filter(m => m.includes('\"slots\"')).map(m => JSON.parse(m).slots.length)")
+    assert asked and max(asked) == 3, asked
+    driver.switch_to.new_window("tab")
+    overridden("maxPicks", 2)
+    js("""[...document.querySelectorAll('#board tbody tr')].map(r => r.querySelector('button.price:not([disabled])'))
+        .filter(b => b).slice(0, 3).forEach(b => b.click())""")
+    assert js("return document.querySelectorAll('.pick').length") == 2, text("#slipText")
+    assert t("slip.full", 2) in text("#notice"), text("#notice")
+
+
+def stored_rubbish():
+    """A stored slip the server would refuse is dropped: sent, it would close every connection in turn."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE})
+    driver.get("http://localhost:8080/")
+    loaded()
+    good = {"matchId": "0-1", "selection": "HOME", "agreed": 200}
+    for picks in ([dict(good, matchId="x")], [dict(good, selection="NONE")], [dict(good, agreed=1000000)],
+                  [dict(good, matchId="%d-1" % slot) for slot in range(9)],
+                  [good, dict(good, selection="AWAY")], [dict(good, matchId=["0-1"])]):
+        js("sessionStorage.setItem('betfaces.slip', arguments[0])",
+           json.dumps({"key": "k", "stake": 10, "picks": picks}))
+        reload()
+        time.sleep(3)  # a refused connection would have been opened again by now
+        assert text("#slipText") == t("slip.empty") and js("return window.wire.made.length") == 1 and live(), \
+            (picks[0], text("#slipText"), js("return window.wire.made.length"))
+    # Prices no match has, and yet a slip the server must answer: a silent one would be given up again and again.
+    js("sessionStorage.setItem('betfaces.slip', arguments[0])", json.dumps(
+        {"key": "k", "stake": 10, "picks": [dict(good, matchId="%d-1" % slot, agreed=999999) for slot in range(8)]}))
+    reload()
+    settle()
+    js("sessionStorage.setItem('betfaces.slip', arguments[0])", json.dumps({"key": "k", "stake": 0, "picks": [good]}))
+    reload()
+    settle()
+    assert value("slip:stake_input") == "", "a stake left empty came back as %s" % value("slip:stake_input")
+    clear()
+
+
+def held_key():
+    """Enter held down on a price clicks it some thirty times a second: the server must not take it for a flood."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE})
+    driver.get("http://localhost:8080/")
+    loaded()
+    js("""const button = document.querySelector('#board tbody button.price:not([disabled])');
+          window.clicks = 0;
+          const timer = setInterval(() => { button.click(); if (++window.clicks >= 91) { clearInterval(timer); } }, 33);""")
+    WebDriverWait(driver, 20).until(lambda d: js("return window.clicks") >= 91)
+    time.sleep(1)
+    assert js("return window.wire.made.length") == 1, "the connection was closed for too many changes"
+    settle()
 
 
 try:
@@ -786,6 +937,7 @@ try:
         js("arguments[0].click()", first)
         if not value("slip:key"):
             continue  # the first price closed in the meantime
+        settle()
         wanted = text("#slipText").rsplit(" a ", 1)[0]
         count = js(BETS)
         js("[...document.querySelectorAll('button')].find(b => b.textContent.includes(arguments[0])).click()", t("slip.play"))
@@ -829,6 +981,12 @@ try:
     clock_put_back()
     driver.switch_to.new_window("tab")
     blocked_storage()
+    driver.switch_to.new_window("tab")
+    limits_follow_java()
+    driver.switch_to.new_window("tab")
+    stored_rubbish()
+    driver.switch_to.new_window("tab")
+    held_key()
     driver.switch_to.new_window("tab")
     wallet_without_timers()
     driver.switch_to.new_window("tab")

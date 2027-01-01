@@ -40,10 +40,31 @@ quote migliori vengono accettate in automatico, se non si toglie la spunta. C'è
 e ci sono le puntate rapide. Chi non riceve gli aggiornamenti (WebSocket bloccato dalla rete, o
 nodo con già 5.000 collegati) vede le quote ma non può giocare.
 
+## Architettura
+
+Le dipendenze puntano solo verso l'interno, e `ArchitectureTest` fallisce se un import va nel verso
+sbagliato.
+
+| Package (`it.betfaces.`) | Contiene | Può usare |
+|---|---|---|
+| `domain.betting`, `domain.feed`, `domain.reward` | giocate, partite e quote, premi: Java puro | solo il dominio |
+| `application`, `application.port` | la facciata, le regole di gioco, comandi, risultati e le porte `BetStore` e `OddsFeed` | dominio |
+| `infrastructure.store`, `infrastructure.feed` | il deposito in memoria e il palinsesto simulato | dominio, applicazione |
+| `web.faces`, `web.api`, `web.socket`, `web.security` | pagine, API JSON, socket delle quote, identità e sessioni vietate | dominio, applicazione |
+| `config` | il cablaggio: l'unico punto che sceglie le implementazioni | tutto il resto |
+
+La schedina non si calcola nel browser: la pagina tiene solo le scelte e le manda sul socket delle quote;
+il server risponde, con le parole del bundle, usando la stessa regola di prezzo e gli stessi arrotondamenti
+che poi giudicano la giocata, e solo quando la risposta cambia. "Gioca" resta bloccato finché la risposta
+non riguarda esattamente la schedina com'è ora. Gli script sono moduli ES, uno per comportamento, in
+`resources/app`, collegati da `main.js` e caricati con una import map degli URL versionati. I limiti che
+script e server devono condividere stanno solo in Java (`web.Protocol` e le classi di dominio): la pagina
+li riceve come attributi `data-`, come i testi.
+
 ## Traffico
 
 La pagina ha un solo WebSocket (`/ws/odds`) e dice al server quali partite vuole: le righe visibili
-(o quasi), mentre la scheda è in primo piano, e quelle in schedina. Il messaggio è
+(o quasi), mentre la scheda è in primo piano. Il messaggio è
 `{"slots":[0,1,7]}`, dove lo slot è il posto sul tabellone: la partita che lo occupa dopo arriva da
 sé. Ogni secondo arrivano, delle partite chieste, solo i campi cambiati (un messaggio vuoto se nulla è
 cambiato); nomi ed etichette viaggiano solo con la partita intera: appena chiesta, quando un'altra prende
@@ -52,7 +73,8 @@ l'ultimo stato al primo invio possibile. I messaggi sono numerati per connession
 pagina blocca le quote e manda `resync`. Con la scheda nascosta la connessione viene chiusa, e al
 ritorno riaperta; se cade si riprova con attese esponenziali e casuali. Nessuno dei tre runtime negozia
 `permessage-deflate` per questo endpoint. Una riga appena comparsa non offre
-quote finché la sua partita non è arrivata, e la schedina resta bloccata allo stesso modo. Il server
+quote finché la sua partita non è arrivata. La schedina viaggia sullo stesso socket (vedi sopra), e le sue
+partite non vanno seguite sul tabellone. Il server
 tiene l'elenco solo sulla connessione e chiude chi manda messaggi non validi, troppo lunghi, partite
 sconosciute o più di 6 cambi al secondo (20 di fila).
 
@@ -82,15 +104,15 @@ Lo stesso codice gira su tre runtime, tutti provati in CI su due nodi.
 - Identità in un cookie firmato (HMAC). Tutti i nodi devono avere lo stesso `BETFACES_SECRET`.
 - Feed simulato calcolato da seme e orologio: ogni nodo ottiene le stesse partite senza parlarsi.
 - Quote in push da un endpoint Jakarta WebSocket senza identificativi legati al nodo.
-- Schedina nel browser; il server ricontrolla la quota e la ricontrolla dopo 4 secondi di attesa: passa
-  se la quota si è mossa al massimo del 5%.
+- Le scelte della schedina restano nel browser, prezzi e totali li calcola il server; alla giocata la quota
+  è controllata subito e di nuovo dopo 4 secondi di attesa: passa se si è mossa al massimo del 5%.
 - Saldo e giocate dietro l'interfaccia `BetStore`, con operazioni atomiche e chiave di idempotenza.
 
 ## Strati e punti d'ingresso
 
-Le regole stanno in classi Java senza tipi web (`feed`, `bet`) e dietro un'unica facciata,
-`it.betfaces.app.BettingFacade`: riceve l'id del giocatore e record serializzabili, risponde con codici
-di esito. La pagina Faces e l'API JSON (`ApiResource`) la usano entrambe e si limitano ad adattare;
+Le regole stanno in classi Java senza tipi web (`domain`, `application`) e dietro un'unica facciata,
+`it.betfaces.application.BettingFacade`: riceve l'id del giocatore e record serializzabili, risponde con codici
+di esito. La pagina Faces, l'API JSON (`ApiResource`) e il socket la usano e si limitano ad adattare;
 validazioni e testi sono in un posto solo. I testi (nome dell'applicazione compreso) stanno nel
 resource bundle `src/main/resources/it/betfaces/messages.properties`: la pagina lo legge come `#{msg}`, lo
 script li riceve come attributi `data-`, i test leggono lo stesso file. L'interfaccia non ha annotazioni
@@ -155,7 +177,15 @@ scripts/glassfish.sh stop
 ```
 
 Variabili: `BETFACES_SECRET` (almeno 32 byte), `BETFACES_SEED`, `BETFACES_MATCHES` (partite di calcio,
-12 di norma; tennis e basket ne hanno 8).
+12 di norma; tennis e basket ne hanno 8), `BETFACES_MAX_CLIENTS` (socket per nodo, 5.000 di norma),
+`BETFACES_MAX_ACCOUNTS` (account in memoria, 10.000 di norma), `BETFACES_HEAP` (memoria di ogni nodo GlassFish,
+`1g` di norma: con 5.000 collegati 384 MB si riempiono e la JVM ripete pulizie complete della memoria; Liberty e
+Quarkus usano il massimo che la JVM sceglie da sé, un quarto della memoria della macchina), `BETFACES_STATS` (`true` solo per le prove di
+carico: scrive nel log la durata dei giri di invio e marca i messaggi con l'ora).
+
+La prova di carico è in `.github/workflows/load.yml` (a mano, o con un push su un ramo `check/load*`):
+generatore e server girano sullo stesso runner, quindi i numeri servono a confrontare due versioni, non a
+dire quanto regge un server.
 
 ### In un Codespace
 

@@ -33,8 +33,9 @@ start() {
     export BETFACES_SECRET=${BETFACES_SECRET:-$(head -c 48 /dev/urandom | base64 | tr -d '\n')}
     local port
     for port in 8080 9080; do
+        # The last -Xmx counts, so one in JAVA_OPTS wins too.
         # shellcheck disable=SC2086
-        nohup java ${JAVA_OPTS:--Xmx384m} -jar "$HOME_DIR/glassfish.jar" --port=$port target/betfaces.war \
+        nohup java "-Xmx${BETFACES_HEAP:-1g}" ${JAVA_OPTS:-} -jar "$HOME_DIR/glassfish.jar" --port=$port target/betfaces.war \
             >"$HOME_DIR/node-$port.log" 2>&1 &
         echo $! >"$HOME_DIR/node-$port.pid"
     done
