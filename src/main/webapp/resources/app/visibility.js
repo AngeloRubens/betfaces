@@ -6,8 +6,8 @@ export function start() {
         if (document.hidden) {
             suspend();
         } else {
-            betfacesWallet(); // once, for whatever happened meanwhile
             resume();
+            betfacesWallet(); // once, for whatever happened meanwhile
         }
     });
 }

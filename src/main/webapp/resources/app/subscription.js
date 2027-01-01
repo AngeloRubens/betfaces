@@ -1,13 +1,14 @@
 /* Which matches to receive: those of the rows on screen or near it. */
 import {send} from "bf/socket";
 
+const MAX_SLOTS = 64; // the server refuses a longer list
 const visible = new Set();
 let asked = null; // what was last asked on this connection
 let seen = false;
 let sending = null;
 
 export function wanted() {
-    return [...visible].sort((a, b) => a - b);
+    return [...visible].slice(0, MAX_SLOTS).sort((a, b) => a - b);
 }
 
 /** Whether the browser has said yet which rows are on screen. */

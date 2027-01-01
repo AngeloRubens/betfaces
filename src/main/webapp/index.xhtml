@@ -134,7 +134,7 @@
                             <p:commandButton id="place" value="#{msg['slip.play']}" action="#{betSlip.place}" async="true"
                                              process="@form" update="messages stakeMessage :account:wallet :chip"
                                              onclick="if (!betfacesReady()) { return false; }"
-                                             onerror="PF('retryPoll').start();"
+                                             timeout="15000"
                                              oncomplete="if (args &amp;&amp; args.placed) { betfacesClear(args.placed); }"/>
                         </div>
                         <p:message id="stakeMessage" for="stake" display="text"/>
@@ -150,13 +150,13 @@
                 <div id="myBets">
                 <h:form id="account">
                     <p:outputPanel id="wallet">
+                        <!-- Each asks once: the answer brings the next one, or the handler below starts the retry. A timer that
+                             went on would pile requests up in the queue of PrimeFaces while the server does not answer. -->
                         <p:poll id="poll" widgetVar="walletPoll" interval="#{wallet.pollSeconds}" process="@this" update="wallet :chip"
-                                global="false" onstart="return !document.hidden;" rendered="#{wallet.pollSeconds gt 0}"/>
+                                global="false" async="true" timeout="10000" rendered="#{wallet.pollSeconds gt 0}"
+                                onstart="PF('walletPoll').stop(); return !document.hidden;"/>
                         <ui:fragment rendered="#{wallet.shell}">
                             <p class="loading">#{msg['wallet.loading']}</p>
-                            <!-- Only if the first answer does not come. -->
-                            <p:poll id="first" interval="10" process="@this" update="wallet :chip" global="false"
-                                    onstart="return !document.hidden;"/>
                         </ui:fragment>
                         <p:card id="walletCard" header="#{wallet.title}" rendered="#{not wallet.shell}">
                             <ul class="bets">
@@ -174,10 +174,14 @@
                         </p:card>
                     </p:outputPanel>
                     <!-- Asks only while a bet is open, when the server says something may have changed. -->
-                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet :chip" global="false"/>
-                    <!-- For a bet whose answer was lost: started by the slip's error callback. -->
+                    <p:remoteCommand id="betfacesWallet" name="betfacesWallet" autoRun="true" process="@this" update="wallet :chip" global="false"
+                                     timeout="10000"/>
+                    <!-- For any request that fails, hangs or is answered with an error. Without a handler of its own PrimeFaces
+                         would leave the board for the error page of web.xml, even for a poll. -->
+                    <p:ajaxExceptionHandler id="trouble" onexception="PF('retryPoll').start();"/>
                     <p:poll id="retry" widgetVar="retryPoll" interval="5" autoStart="false" process="@this" update="wallet :chip"
-                            global="false" onstart="return !document.hidden;" onsuccess="PF('retryPoll').stop();"/>
+                            global="false" async="true" timeout="10000"
+                            onstart="PF('retryPoll').stop(); return !document.hidden;"/>
                 </h:form>
                 </div>
                 <div id="promos">

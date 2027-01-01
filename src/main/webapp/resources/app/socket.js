@@ -13,9 +13,14 @@ let lastPush = 0;
 let expected = 1; // the number of the next message on this connection
 let listener = null;
 
+/** Milliseconds passed; large, not negative, if the computer's clock was put back meanwhile. */
+function since(then) {
+    return Math.abs(Date.now() - then);
+}
+
 /** Whether the server still speaks. */
 export function fresh() {
-    return Date.now() - lastPush < STALE_AFTER;
+    return since(lastPush) < STALE_AFTER;
 }
 
 export function send(message) {
@@ -96,7 +101,7 @@ export function resume() {
 export function start(callbacks) {
     listener = callbacks;
     setInterval(() => {
-        if (socket && Date.now() - heard > SILENT_AFTER) {
+        if (socket && since(heard) > SILENT_AFTER) {
             const dead = socket;
             reconnect();
             dead.close();

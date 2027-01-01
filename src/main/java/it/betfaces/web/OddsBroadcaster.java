@@ -96,6 +96,10 @@ public class OddsBroadcaster {
     }
 
     void subscribe(Session session, String message) {
+        subscribe(session, message, true);
+    }
+
+    void subscribe(Session session, String piece, boolean last) {
         Subscription subscription = clients.get(session);
         if (subscription == null) {
             return;
@@ -103,7 +107,7 @@ public class OddsBroadcaster {
         if (slots == 0) {
             slots = feed.matches(Instant.now()).size();
         }
-        String refusal = subscription.accept(message, slots, System.nanoTime());
+        String refusal = subscription.accept(piece, last, slots, System.nanoTime());
         if (refusal != null) {
             refuse(session, refusal);
         }
@@ -119,6 +123,9 @@ public class OddsBroadcaster {
                 behind.add(session);
                 busy.remove(session);
                 Logger.getLogger(OddsBroadcaster.class.getName()).log(Level.WARNING, "Quote failed", e);
+            }
+            if (!clients.containsKey(session)) {
+                remove(session); // it left meanwhile: nothing may be kept of it
             }
         }
     }
@@ -165,33 +172,9 @@ public class OddsBroadcaster {
             }
             boolean everybody = ++ticks % FULL_EVERY == 0;
             clients.forEach((session, subscription) -> {
-                // A slow client skips a tick instead of queueing messages without limit.
-                Long since = session.isOpen() ? busy.putIfAbsent(session, System.nanoTime()) : Long.valueOf(System.nanoTime());
-                if (since != null) {
-                    behind.add(session); // what it misses now must reach it with the next send
-                    if (System.nanoTime() - since > STALLED_NANOS) {
-                        // Not every runtime reports the send timeout, and closing may block.
-                        Thread.ofVirtual().start(() -> sent(session, false));
-                    }
-                    return;
-                }
-                boolean all = behind.remove(session) || everybody;
-                try {
-                    Subscription.Due due = subscription.due(all, changed);
-                    List<String> matches = new ArrayList<>();
-                    due.whole().stream().forEach(slot -> matches.add(whole.get(slot)));
-                    due.moved().stream().forEach(slot -> matches.add(moved.get(slot)));
-                    String message = BoardJson.message(due.seq(), due.full(), matches,
-                            news(subscription, known, at));
-                    if (STATS) {
-                        message = "{\"t\":" + stamp + "," + message.substring(1);
-                    }
-                    session.getAsyncRemote().sendText(message, result -> sent(session, result.isOK()));
-                }
-                catch (RuntimeException e) {
-                    // This client misses a tick; the others must still get theirs.
-                    behind.add(session);
-                    busy.remove(session);
+                push(session, subscription, everybody, whole, moved, changed, known, at, stamp);
+                if (!clients.containsKey(session)) {
+                    remove(session); // it left meanwhile: nothing may be kept of it
                 }
             });
         }
@@ -224,12 +207,44 @@ public class OddsBroadcaster {
         }
     }
 
+    private void push(Session session, Subscription subscription, boolean everybody, Map<Integer, String> whole,
+                      Map<Integer, String> moved, BitSet changed, Map<String, Match> known, Instant at, long stamp) {
+        // A slow client skips a tick instead of queueing messages without limit.
+        Long since = session.isOpen() ? busy.putIfAbsent(session, System.nanoTime()) : Long.valueOf(System.nanoTime());
+        if (since != null) {
+            behind.add(session); // what it misses now must reach it with the next send
+            if (System.nanoTime() - since > STALLED_NANOS) {
+                // Not every runtime reports the send timeout, and closing may block.
+                Thread.ofVirtual().start(() -> sent(session, false));
+            }
+            return;
+        }
+        boolean all = behind.remove(session) || everybody;
+        try {
+            Subscription.Due due = subscription.due(all, changed);
+            List<String> matches = new ArrayList<>();
+            due.whole().stream().forEach(slot -> matches.add(whole.get(slot)));
+            due.moved().stream().forEach(slot -> matches.add(moved.get(slot)));
+            String message = BoardJson.message(due.seq(), due.full(), matches, news(subscription, known, at));
+            if (STATS) {
+                message = "{\"t\":" + stamp + "," + message.substring(1);
+            }
+            session.getAsyncRemote().sendText(message, result -> sent(session, result.isOK()));
+        }
+        catch (RuntimeException e) {
+            // This client misses a tick; the others must still get theirs.
+            behind.add(session);
+            busy.remove(session);
+        }
+    }
+
     /** A failed or timed out send means the client is gone or not reading: its slot goes to another. */
     private void sent(Session session, boolean ok) {
-        busy.remove(session);
-        if (!ok) {
-            clients.remove(session);
-            behind.remove(session);
+        if (ok) {
+            busy.remove(session);
+        }
+        else {
+            remove(session);
             close(session, "Not reading");
         }
     }

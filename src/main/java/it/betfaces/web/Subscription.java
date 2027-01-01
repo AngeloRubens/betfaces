@@ -47,6 +47,7 @@ final class Subscription {
     /** The slip to quote, and what was last said about it; null while there is none. */
     private Slip slip;
     private String said;
+    private final StringBuilder pieces = new StringBuilder();
 
     Subscription(long nanos) {
         subscriptions = new Bucket(nanos);
@@ -72,15 +73,25 @@ final class Subscription {
         }
     }
 
+    String accept(String message, int known, long nanos) {
+        return accept(message, true, known, nanos);
+    }
+
     /**
-     * Takes a new set, or a new slip. Returns why not for a message that is not exactly a set of distinct
-     * slots below {@code known} or a slip on distinct matches, or one too many; the connection is then to
-     * be closed.
+     * Takes a new set or a new slip, perhaps in pieces, each of which counts as a change. Returns why not
+     * for a message that is not exactly a set of distinct slots below {@code known} or a slip on distinct
+     * matches, or one too many; the connection is then to be closed.
      */
-    synchronized String accept(String message, int known, long nanos) {
-        if (message.length() > MAX_MESSAGE) {
+    synchronized String accept(String piece, boolean last, int known, long nanos) {
+        if (pieces.length() + piece.length() > MAX_MESSAGE) {
             return "Too long";
         }
+        pieces.append(piece);
+        if (!last) {
+            return subscriptions.take(nanos) ? null : "Too many changes";
+        }
+        String message = pieces.toString();
+        pieces.setLength(0);
         var asked = SLIP.matcher(message);
         boolean isSlip = asked.matches();
         if (!(isSlip ? slips : subscriptions).take(nanos)) {
