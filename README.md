@@ -62,7 +62,7 @@ server: poco dopo l'accettazione se è in attesa, altrimenti poco dopo la fine d
 in corso (per il tennis, che non ha una durata fissa, il primo momento in cui può finire, calcolabile dal
 punteggio e senza rivelare come andrà), con un piccolo ritardo casuale. In più: una richiesta al ritorno
 sulla scheda, e ripetizioni ogni 5 secondi se la risposta di una giocata si è persa. Con la scheda
-nascosta non parte nulla. Il saldo in alto è un `p:outputPanel autoUpdate`.
+nascosta non parte nulla. Il saldo in alto si aggiorna insieme al portafoglio, con gli stessi `update`.
 
 ## Runtime
 
