@@ -9,6 +9,10 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 
+import it.betfaces.web.socket.BoardJson;
+import it.betfaces.web.security.Identity;
+import it.betfaces.web.security.IdentityFilter;
+
 class WebTest {
 
     private static final byte[] SECRET = "0123456789012345678901234567890123".getBytes(StandardCharsets.UTF_8);

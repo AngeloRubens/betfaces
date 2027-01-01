@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import it.betfaces.app.Texts;
 
 /**
  * What a visitor sees of any error. Not a static file: the server would answer a conditional request
