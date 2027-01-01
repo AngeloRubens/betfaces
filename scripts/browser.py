@@ -597,11 +597,11 @@ def slip_features():
     js("document.getElementById('acceptOdds').click()")
     settle()
     assert odds() < 99999, "the new price was not accepted"
-    agreed_at(101)
+    agreed_at(1)  # no price is lower
     assert t("slip.changed").split(":")[0] in text("#notice") and blocked(), "a higher price went unnoticed"
     js("document.getElementById('slip:higher_input').click()")
     settle()
-    assert odds() > 101 and not blocked(), "the better price was not taken"
+    assert odds() > 1 and not blocked(), "the better price was not taken"
     assert t("slip.up").split(":")[0] in text("#notice"), text("#notice")
     before = (value("slip:key"), js("return document.querySelector('.pick span').textContent").rsplit(" a ", 1)[0])
     reload()
@@ -618,7 +618,7 @@ def slip_features():
         clear()
         bets = js(BETS)
         js(button + ".click()")
-        agreed_at(101)
+        agreed_at(1)  # no price is lower
         js("document.getElementById('slip:place').click()")
         time.sleep(1.5)
         if js(BETS) == bets + 1:
