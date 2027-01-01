@@ -447,6 +447,7 @@ class ChannelTest {
         tick();
         assertEquals(before + 1, client.received.size(), "the client hears nothing any more");
     }
+
     @Test
     void aStakeNoBetMayHaveBlocksTheSlipAndSaysWhy() throws Exception {
         put(0, 1, 200);
@@ -464,5 +465,4 @@ class ChannelTest {
             assertEquals(refused, said.getString("win").isEmpty(), "what stake " + stake + " would win");
         }
     }
-
 }

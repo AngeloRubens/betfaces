@@ -179,7 +179,7 @@ scripts/glassfish.sh stop
 Variabili: `BETFACES_SECRET` (almeno 32 byte), `BETFACES_SEED`, `BETFACES_MATCHES` (partite di calcio,
 12 di norma; tennis e basket ne hanno 8), `BETFACES_MAX_CLIENTS` (socket per nodo, 5.000 di norma),
 `BETFACES_MAX_ACCOUNTS` (account in memoria, 10.000 di norma), `BETFACES_HEAP` (memoria di ogni nodo GlassFish,
-`1g` di norma: con 5.000 collegati 384 MB non bastano e la JVM passa il tempo a fare pulizie complete; Liberty e
+`1g` di norma: con 5.000 collegati 384 MB si riempiono e la JVM ripete pulizie complete della memoria; Liberty e
 Quarkus usano il massimo che la JVM sceglie da sé, un quarto della memoria della macchina), `BETFACES_STATS` (`true` solo per le prove di
 carico: scrive nel log la durata dei giri di invio e marca i messaggi con l'ora).
 

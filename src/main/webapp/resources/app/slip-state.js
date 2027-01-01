@@ -125,8 +125,8 @@ export function restore() {
     if (device.read("higher") === "false") {
         PF("higher").uncheck();
     }
-    if (slip && slip.stake) {
-        PF("stakeInput").setValue(slip.stake);
+    if (slip) {
+        PF("stakeInput").setValue(slip.stake || ""); // left empty, it must not come back as a stake never chosen
     }
     changed();
 }

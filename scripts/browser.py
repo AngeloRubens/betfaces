@@ -886,6 +886,10 @@ def stored_rubbish():
         {"key": "k", "stake": 10, "picks": [dict(good, matchId="%d-1" % slot, agreed=999999) for slot in range(8)]}))
     reload()
     settle()
+    js("sessionStorage.setItem('betfaces.slip', arguments[0])", json.dumps({"key": "k", "stake": 0, "picks": [good]}))
+    reload()
+    settle()
+    assert value("slip:stake_input") == "", "a stake left empty came back as %s" % value("slip:stake_input")
     clear()
 
 
