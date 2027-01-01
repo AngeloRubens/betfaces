@@ -28,7 +28,7 @@ final class SlipJson {
         boolean acceptable = false;
         for (SlipQuote.Line line : quote.lines()) {
             String label = Texts.label(line.pick().selection(), line.line());
-            String name = line.home() == null ? label : line.home() + " - " + line.away() + " \u2014 " + label;
+            String name = line.home() == null ? label : Texts.get("slip.pick", line.home(), line.away(), label);
             lines.add(JSON.createObjectBuilder()
                     .add("match", line.pick().matchId())
                     .add("selection", line.pick().selection().name())

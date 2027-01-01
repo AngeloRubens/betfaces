@@ -1,6 +1,5 @@
 /* What the player does to the slip. */
-import {price} from "bf/texts";
-import {field} from "bf/dom";
+import {field, limit, text} from "bf/page";
 import {agree, choose, preferHigher, remove, staked, toggle} from "bf/slip-state";
 import {current, line} from "bf/slip-sync";
 import {name} from "bf/slip-view";
@@ -12,7 +11,7 @@ function priceClicked(event) {
     }
     const row = button.closest("tr");
     const chosen = {matchId: row.dataset.id, selection: button.dataset.selection};
-    name(chosen, row.dataset.names + " \u2014 " + button.dataset.label);
+    name(chosen, text("slip-pick", row.dataset.home, row.dataset.away, button.dataset.label));
     toggle(chosen.matchId, chosen.selection, Number(button.dataset.odds));
 }
 
@@ -34,7 +33,7 @@ export function start() {
     field("board").addEventListener("click", priceClicked);
     const form = field("slip");
     form.addEventListener("click", formClicked);
-    ["input", "keyup", "change"].forEach(type => form.addEventListener(type, () => staked(200)));
+    ["input", "keyup", "change"].forEach(type => form.addEventListener(type, () => staked(Number(limit("send-gap-millis")))));
     $(document).on("change", "[id='slip:higher_input']", function () {
         preferHigher(this.checked);
     });

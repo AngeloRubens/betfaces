@@ -1,15 +1,14 @@
 /* Shows the slip: the choices, and the server's words and figures about them. */
-import {text} from "bf/texts";
-import {field, show, write} from "bf/dom";
+import {field, show, text, write} from "bf/page";
 import {fresh} from "bf/socket";
 import {cell} from "bf/board";
-import {MAX_PICKS, key, outcome, picks, refusedAsFull} from "bf/slip-state";
+import {MAX_PICKS, key, outcome, outcomeOf, picks, refusedAsFull} from "bf/slip-state";
 import {current, last, line} from "bf/slip-sync";
 
 const names = {}; // what to show for a pick until the server has said
 
 export function name(pick, words) {
-    names[outcome(pick)] = words;
+    names[outcomeOf(pick)] = words;
 }
 
 const walletLoading = () => Boolean(document.querySelector("#account .loading"));
@@ -27,7 +26,7 @@ export function blocked() {
 function list() {
     const lines = picks().map(pick => {
         const said = line(pick);
-        return said ? said.text : names[outcome(pick)] || "\u2026";
+        return said ? said.text : names[outcomeOf(pick)] || "\u2026";
     });
     const box = field("slipText");
     const signature = JSON.stringify(lines);
@@ -85,7 +84,7 @@ export function render() {
     list();
     const now = picks().length ? current() : null;
     field("slip:key").value = key();
-    field("slip:legs").value = now ? now.lines.map(one => one.match + ":" + one.selection + ":" + one.odds).join(",") : "";
+    field("slip:legs").value = now ? now.lines.map(one => outcome(one.match, one.selection) + ":" + one.odds).join(",") : "";
     const words = notes();
     field("notice").hidden = !words;
     write(field("noticeText"), words);
@@ -96,8 +95,9 @@ export function render() {
     show("total", figures.total);
     show("win", figures.win);
     const play = field("slip:place");
-    play.classList.toggle("blocked", blocked());
-    play.setAttribute("aria-disabled", String(blocked()));
+    const held = blocked();
+    play.classList.toggle("blocked", held);
+    play.setAttribute("aria-disabled", String(held));
     field("slipCount").textContent = picks().length;
     field("slip").dataset.quoted = String(Boolean(current()));
 }

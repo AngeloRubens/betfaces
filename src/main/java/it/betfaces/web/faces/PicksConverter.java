@@ -11,6 +11,7 @@ import jakarta.faces.convert.Converter;
 import jakarta.faces.convert.FacesConverter;
 
 import it.betfaces.domain.betting.Pick;
+import it.betfaces.web.Protocol;
 
 /**
  * The slip as the page sends it: {@code matchId:SELECTION:odds}, comma separated. Anything the page
@@ -38,7 +39,7 @@ public class PicksConverter implements Converter<List<Pick>> {
         List<Pick> picks = new ArrayList<>();
         for (String leg : value.split(",", -1)) {
             String[] parts = leg.split(":", -1);
-            if (parts.length != 3 || !parts[2].matches("[0-9]{1,6}")) {
+            if (parts.length != 3 || !parts[2].matches(Protocol.NUMBER)) {
                 return List.of();
             }
             Optional<Pick> pick = Pick.of(parts[0], parts[1], Long.parseLong(parts[2]));

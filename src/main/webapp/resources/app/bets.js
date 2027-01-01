@@ -1,6 +1,6 @@
 /* What was sent to be bet: it leaves the slip when the wallet shows it, even if the answer never came. */
 import {tab} from "bf/storage";
-import {choose, isRestored, key, outcome, picks} from "bf/slip-state";
+import {choose, isRestored, key, outcomeOf, picks} from "bf/slip-state";
 import {blocked, render} from "bf/slip-view";
 
 const sent = tab.read("sent") || {};
@@ -12,8 +12,8 @@ function save() {
 
 function cleared(bet, was) {
     // What was bet leaves the slip; anything chosen while it was in flight stays.
-    const placed = key() === bet ? picks().map(outcome) : was;
-    const left = picks().filter(pick => !placed.includes(outcome(pick)));
+    const placed = key() === bet ? picks().map(outcomeOf) : was;
+    const left = picks().filter(pick => !placed.includes(outcomeOf(pick)));
     if (left.length < picks().length) {
         choose(left);
     }
@@ -43,7 +43,7 @@ export function start() {
     window.betfacesReady = () => {
         render();
         if (picks().length) {
-            sent[key()] = picks().map(outcome);
+            sent[key()] = picks().map(outcomeOf);
             save();
         }
         return !blocked();

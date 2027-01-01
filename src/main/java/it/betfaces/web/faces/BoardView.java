@@ -77,6 +77,10 @@ public class BoardView {
         return Texts.clock(match);
     }
 
+    public String line(Match match) {
+        return Texts.get("board.line", match.line());
+    }
+
     public String selection(Selection selection, Match match) {
         return Texts.label(selection, match.line());
     }

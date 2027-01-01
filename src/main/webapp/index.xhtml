@@ -66,7 +66,7 @@
                                 </thead>
                                 <tbody>
                         <ui:repeat id="matches" value="#{g.matches}" var="m">
-                            <tr data-slot="#{m.slot}" data-sport="#{g.sport}" data-id="#{m.id}" data-names="#{m.home} - #{m.away}" data-finished="#{m.finished}">
+                            <tr data-slot="#{m.slot}" data-sport="#{g.sport}" data-id="#{m.id}" data-home="#{m.home}" data-away="#{m.away}" data-finished="#{m.finished}">
                                 <td class="minute">#{board.clock(m)}</td>
                                 <td class="teams">
                                     <div class="names" data-note="#{msg['board.suspended']}">
@@ -82,7 +82,7 @@
                                 <td class="score"><span class="points">#{m.homeGoals} - #{m.awayGoals}</span><small class="detail">#{m.detail}</small></td>
                                 <ui:repeat id="prices" value="#{g.selections}" var="s">
                                     <td class="odd" data-label="#{board.column(g.sport, s)}">
-                                        <ui:fragment rendered="#{g.sport eq 'basketball' and (s eq 'OVER' or s eq 'UNDER')}"><small class="line">#{m.line}.5</small></ui:fragment>
+                                        <ui:fragment rendered="#{g.sport eq 'basketball' and (s eq 'OVER' or s eq 'UNDER')}"><small class="line">#{board.line(m)}</small></ui:fragment>
                                         <!-- Two buttons: MyFaces writes disabled="" for a null value. -->
                                         <ui:fragment rendered="#{not empty m.odds[s]}">
                                             <button type="button" data-selection="#{s}" data-label="#{board.selection(s, m)}" data-odds="#{m.odds[s]}"
@@ -236,7 +236,19 @@
              data-slip-remove="#{msg['slip.remove']}"
              data-slip-stale="#{msg['slip.stale']}"
              data-slip-full="#{msg['slip.full']}"
+             data-slip-pick="#{msg['slip.pick']}"
+             data-board-line="#{msg['board.line']}"
+             data-board-closed="#{msg['board.closed']}"
              data-wallet-loading="#{msg['wallet.loading']}"></div>
+        <!-- And the limits it shares with the server, from the same constants. -->
+        <div id="limits" hidden="hidden"
+             data-max-picks="#{protocol.maxPicks}"
+             data-max-slots="#{protocol.maxSlots}"
+             data-max-number="#{protocol.maxNumber}"
+             data-match-id="#{protocol.matchId}"
+             data-selections="#{protocol.selections}"
+             data-push-millis="#{protocol.pushMillis}"
+             data-send-gap-millis="#{protocol.sendGapMillis}"></div>
         <!-- ES modules and their import map, written as text: PrimeFaces' script mover must not merge them. -->
         <h:outputText value="#{assets.modules}" escape="false"/>
     </h:body>

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import it.betfaces.domain.betting.Bet;
 import it.betfaces.domain.betting.Pick;
 import it.betfaces.application.SlipRequest;
+import it.betfaces.web.Protocol;
 
 /**
  * The slots one connection wants, its slip, and how often it may change its mind. Lives and dies with the
@@ -18,23 +19,21 @@ import it.betfaces.application.SlipRequest;
  */
 final class Subscription {
 
-    static final int MAX_SLOTS = 64;
-    /** Longer than any set of {@value #MAX_SLOTS} slots, or any slip, written out. */
+    /** Longer than any set of {@value Protocol#MAX_SLOTS} slots, or any slip, written out. */
     static final int MAX_MESSAGE = 768;
-    /** Changes allowed at once, and regained each second: the page sends at most five a second. */
+    /** Changes allowed at once; {@link Protocol#CHANGES_PER_SECOND} are regained each second. */
     static final int BURST = 20;
-    static final int PER_SECOND = 6;
 
     /** The client noticed a gap in the numbers and wants all of its matches again. */
     static final String RESYNC = "resync";
 
     private static final Pattern MESSAGE = Pattern.compile(
-            "\\{\"slots\":\\[(?:\\d{1,3}(?:,\\d{1,3}){0," + (MAX_SLOTS - 1) + "})?]}");
+            "\\{\"slots\":\\[(?:\\d{1,3}(?:,\\d{1,3}){0," + (Protocol.MAX_SLOTS - 1) + "})?]}");
     private static final Pattern NUMBER = Pattern.compile("\\d+");
-    private static final String PICK = "\\{\"match\":\"(?:0|[1-9]\\d{0,2})-(?:0|[1-9]\\d{0,11})\","
-            + "\"selection\":\"(?:HOME|DRAW|AWAY|OVER|UNDER)\",\"agreed\":\\d{1,6}}";
+    private static final String PICK = "\\{\"match\":\"" + Protocol.MATCH_ID + "\",\"selection\":\"(?:"
+            + Protocol.SELECTIONS + ")\",\"agreed\":" + Protocol.NUMBER + "}";
     private static final Pattern SLIP = Pattern.compile("\\{\"slip\":\\{\"rev\":(\\d{1,9}),\"higher\":(true|false),"
-            + "\"stake\":(\\d{1,6}),\"picks\":\\[((?:" + PICK + "(?:," + PICK + "){0," + (Bet.MAX_LEGS - 1) + "})?)]}}");
+            + "\"stake\":(" + Protocol.NUMBER + "),\"picks\":\\[((?:" + PICK + "(?:," + PICK + "){0," + (Bet.MAX_LEGS - 1) + "})?)]}}");
     private static final Pattern FIELDS = Pattern.compile(
             "\"match\":\"([0-9-]+)\",\"selection\":\"([A-Z]+)\",\"agreed\":(\\d+)");
 
@@ -70,7 +69,7 @@ final class Subscription {
         }
 
         boolean take(long nanos) {
-            allowance = Math.min(BURST, allowance + (nanos - last) / 1e9 * PER_SECOND);
+            allowance = Math.min(BURST, allowance + (nanos - last) / 1e9 * Protocol.CHANGES_PER_SECOND);
             last = nanos;
             return --allowance >= 0;
         }

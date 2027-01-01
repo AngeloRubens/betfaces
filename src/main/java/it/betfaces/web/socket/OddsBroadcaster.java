@@ -24,6 +24,7 @@ import jakarta.inject.Inject;
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.Session;
 
+import it.betfaces.web.Protocol;
 import it.betfaces.web.BoardJson;
 import it.betfaces.application.BettingFacade;
 import it.betfaces.domain.feed.Match;
@@ -73,7 +74,8 @@ public class OddsBroadcaster {
 
     void start(@Observes Startup startup) {
         scheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("odds-push").factory());
-        scheduler.scheduleAtFixedRate(this::tick, 1, 1, TimeUnit.SECONDS);
+        scheduler.scheduleAtFixedRate(this::tick, Protocol.PUSH_MILLIS, Protocol.PUSH_MILLIS,
+                TimeUnit.MILLISECONDS);
     }
 
     @PreDestroy

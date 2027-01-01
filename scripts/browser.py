@@ -128,7 +128,7 @@ def rows_stacked():
         });
         return boxes.some(b => !b.one || b.img.right > b.text.left + 1 || b.img.bottom < b.text.top || b.img.top > b.text.bottom)
             || boxes[1].text.top < boxes[0].text.bottom - 1;
-    }).map(row => row.dataset.names)""")
+    }).map(row => row.dataset.home)""")
     assert not wrong, "teams not stacked beside their crests: %s" % wrong[:3]
 
 
@@ -811,6 +811,56 @@ def play(stake):
     raise AssertionError("no bet of %d was placed: %r" % (stake, text("[id=messages]")))
 
 
+def overridden(name, value):
+    """The page as if the server had given it another limit, before its script reads it."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE + """
+        document.addEventListener('readystatechange', () => {
+            if (document.readyState === 'interactive') {
+                document.getElementById('limits').dataset.%s = '%s';
+            }
+        });""" % (name, value)})
+    driver.get("http://localhost:8080/")
+    loaded()
+
+
+def limits_follow_java():
+    """The limits the script works by are the ones the Java sources state, and it has no others of its own."""
+    sources = pathlib.Path(__file__).resolve().parent.parent / "src/main/java/it/betfaces"
+    constant = lambda file, name: int(re.search(r"\b%s = ([0-9_]+);" % name, (sources / file).read_text())
+                                      .group(1).replace("_", ""))
+    driver.get("http://localhost:8080/")
+    loaded()
+    given = js("return {...document.getElementById('limits').dataset}")
+    assert [int(given[k]) for k in ("maxPicks", "maxSlots", "maxNumber", "pushMillis")] == [
+        constant("domain/betting/Bet.java", "MAX_LEGS"), constant("web/Protocol.java", "MAX_SLOTS"),
+        constant("domain/betting/Pick.java", "MAX_ODDS"), constant("web/Protocol.java", "PUSH_MILLIS")], given
+    driver.switch_to.new_window("tab")
+    overridden("maxSlots", 3)
+    asked = js("return window.wire.sent.filter(m => m.includes('\"slots\"')).map(m => JSON.parse(m).slots.length)")
+    assert asked and max(asked) == 3, asked
+    driver.switch_to.new_window("tab")
+    overridden("maxPicks", 2)
+    js("""[...document.querySelectorAll('#board tbody tr')].map(r => r.querySelector('button.price:not([disabled])'))
+        .filter(b => b).slice(0, 3).forEach(b => b.click())""")
+    assert js("return document.querySelectorAll('.pick').length") == 2, text("#slipText")
+    assert t("slip.full", 2) in text("#notice"), text("#notice")
+
+
+def stored_rubbish():
+    """A stored slip the server would refuse is dropped: sent, it would close every connection in turn."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE})
+    driver.get("http://localhost:8080/")
+    loaded()
+    good = {"matchId": "0-1", "selection": "HOME", "agreed": 200}
+    for picks in ([dict(good, matchId="x")], [dict(good, selection="NONE")], [dict(good, agreed=1000000)],
+                  [dict(good, matchId="%d-1" % slot) for slot in range(9)]):
+        js("sessionStorage.setItem('betfaces.slip', arguments[0])",
+           json.dumps({"key": "k", "stake": 10, "picks": picks}))
+        reload()
+        time.sleep(3)  # a refused connection would have been opened again by now
+        assert text("#slipText") == t("slip.empty") and js("return window.wire.made.length") == 1 and live(), \
+            (picks[0], text("#slipText"), js("return window.wire.made.length"))
+
 try:
     driver.get("http://localhost:8080/")
     board = text("#board tbody")
@@ -885,6 +935,10 @@ try:
     clock_put_back()
     driver.switch_to.new_window("tab")
     blocked_storage()
+    driver.switch_to.new_window("tab")
+    limits_follow_java()
+    driver.switch_to.new_window("tab")
+    stored_rubbish()
     driver.switch_to.new_window("tab")
     wallet_without_timers()
     driver.switch_to.new_window("tab")

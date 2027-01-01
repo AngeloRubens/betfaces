@@ -25,6 +25,7 @@ import jakarta.websocket.Session;
 
 import org.junit.jupiter.api.Test;
 
+import it.betfaces.web.Protocol;
 import it.betfaces.application.BettingFacadeImpl;
 import it.betfaces.domain.feed.Match;
 import it.betfaces.application.port.OddsFeed;
@@ -309,7 +310,7 @@ class ChannelTest {
 
     @Test
     void tooManyMatchesOrTooLongAMessageClosesTheConnection() {
-        String many = "0" + ",0".repeat(Subscription.MAX_SLOTS);
+        String many = "0" + ",0".repeat(Protocol.MAX_SLOTS);
         assertEquals("Not a subscription", new Subscription(0).accept("{\"slots\":[" + many + "]}", 1000, 0));
         assertEquals("Too long", new Subscription(0).accept("x".repeat(Subscription.MAX_MESSAGE + 1), 1000, 0));
     }
@@ -421,6 +422,12 @@ class ChannelTest {
         subscription.touched(its);
         subscription.touched(elsewhere); // a client that could not be sent to is still owed the price
         assertEquals("quote 2", subscription.news(quote));
+    }
+
+    @Test
+    void theLargestNumberAClientMayWriteFillsItsDigits() {
+        // The messages are checked by how many digits a number has.
+        assertTrue(String.valueOf(Protocol.MAX_NUMBER).matches("9+"), "not all nines: " + Protocol.MAX_NUMBER);
     }
 
 }

@@ -1,9 +1,11 @@
-/* The one connection of the page: opening it again, numbering, silence. */
+/* The one connection of the page: opening it again, numbering, silence, none while the tab is hidden. */
+import {field, limit} from "bf/page";
 
-// The server pushes every second: past this, what it said cannot be trusted.
-const STALE_AFTER = 5000;
+const PUSH = Number(limit("push-millis"));
+// After so many pushes missed, what the server said cannot be trusted.
+const STALE_AFTER = 5 * PUSH;
 // A connection can die without a close event: after this long without a message, open another.
-const SILENT_AFTER = 10000;
+const SILENT_AFTER = 10 * PUSH;
 
 let socket = null;
 let retry = null;
@@ -35,7 +37,7 @@ function connect() {
         return;
     }
     const scheme = location.protocol === "https:" ? "wss://" : "ws://";
-    const mine = new WebSocket(scheme + location.host + document.getElementById("board").dataset.socket);
+    const mine = new WebSocket(scheme + location.host + field("board").dataset.socket);
     socket = mine;
     expected = 1;
     heard = Date.now();
@@ -82,7 +84,7 @@ function reconnect() {
 }
 
 /** Closes the connection and stays closed until resumed. */
-export function suspend() {
+function suspend() {
     clearTimeout(retry);
     const idle = socket;
     if (idle) {
@@ -91,13 +93,16 @@ export function suspend() {
     }
 }
 
-export function resume() {
+function resume() {
     clearTimeout(retry);
     delay = 1000;
     connect();
 }
 
-/** {opened(), received(message), gap(), lost(), ticked()}: ticked once a second, also in silence. */
+/**
+ * {opened(), received(message), gap(), lost(), ticked(), shown()}: ticked once a push period, also in silence;
+ * shown when the tab comes back.
+ */
 export function start(callbacks) {
     listener = callbacks;
     setInterval(() => {
@@ -107,6 +112,15 @@ export function start(callbacks) {
             dead.close();
         }
         listener.ticked();
-    }, 1000);
+    }, PUSH);
+    // A hidden tab shows nothing: it has no connection, and its polls do not start (see the page).
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            suspend();
+        } else {
+            resume();
+            listener.shown();
+        }
+    });
     connect();
 }

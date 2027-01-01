@@ -23,8 +23,8 @@ import it.betfaces.domain.feed.Teams;
 public class Assets {
 
     /** The page's ES modules, one behaviour each; {@code main} puts them together. */
-    static final List<String> MODULES = List.of("main", "texts", "dom", "storage", "socket", "board", "subscription",
-            "freshness", "filter", "visibility", "slip-state", "slip-sync", "slip-view", "slip-input", "bets");
+    static final List<String> MODULES = List.of("main", "page", "storage", "socket", "board", "subscription",
+            "filter", "slip-state", "slip-sync", "slip-view", "slip-input", "bets");
 
     @Inject
     private ServletContext context;

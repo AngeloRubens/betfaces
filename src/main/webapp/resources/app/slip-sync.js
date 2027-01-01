@@ -1,6 +1,6 @@
 /* Says to the server what is on the slip, and keeps what it answers. */
 import {fresh, send} from "bf/socket";
-import {higher, picks, stake, version} from "bf/slip-state";
+import {MAX_NUMBER, higher, outcome, outcomeOf, picks, stake, version} from "bf/slip-state";
 
 let quote = null; // what the server last said, on this connection
 let sending = null;
@@ -10,7 +10,7 @@ export function tell() {
     send(JSON.stringify({slip: {
         rev: version(),
         higher: higher(),
-        stake: Math.min(Math.max(stake(), 0), 999999),
+        stake: Math.min(Math.max(stake(), 0), MAX_NUMBER),
         picks: picks().map(pick => ({match: pick.matchId, selection: pick.selection, agreed: pick.agreed}))
     }}));
 }
@@ -41,5 +41,5 @@ export function current() {
 
 /** The line of a pick; an earlier quote still names it. */
 export function line(pick) {
-    return quote && quote.lines.find(one => one.match === pick.matchId && one.selection === pick.selection);
+    return quote && quote.lines.find(one => outcome(one.match, one.selection) === outcomeOf(pick));
 }

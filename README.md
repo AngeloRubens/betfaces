@@ -57,7 +57,9 @@ La schedina non si calcola nel browser: la pagina tiene solo le scelte e le mand
 il server risponde, con le parole del bundle, usando la stessa regola di prezzo e gli stessi arrotondamenti
 che poi giudicano la giocata, e solo quando la risposta cambia. "Gioca" resta bloccato finché la risposta
 non riguarda esattamente la schedina com'è ora. Gli script sono moduli ES, uno per comportamento, in
-`resources/app`, collegati da `main.js` e caricati con una import map degli URL versionati.
+`resources/app`, collegati da `main.js` e caricati con una import map degli URL versionati. I limiti che
+script e server devono condividere stanno solo in Java (`web.Protocol` e le classi di dominio): la pagina
+li riceve come attributi `data-`, come i testi.
 
 ## Traffico
 
