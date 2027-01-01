@@ -25,6 +25,11 @@ class LineSettlementTest {
 
     /** The status of a bet on the over, with a line of 155.5, once the match ends with these points. */
     private static Bet.Status over(int home, int away) {
+        return over(home, away, 190);
+    }
+
+    /** As above, with the price at acceptance: a higher one is taken. */
+    private static Bet.Status over(int home, int away, int accepted) {
         Instant[] now = {T0};
         Clock clock = new Clock() {
             @Override public Instant instant() {
@@ -47,11 +52,11 @@ class LineSettlementTest {
             @Override public Optional<Match> match(String id, Instant at) {
                 boolean finished = !at.isBefore(T0.plusSeconds(60));
                 return Optional.of(new Match(id, 0, "a", "b", 1, finished ? home : 0, finished ? away : 0, finished,
-                        false, finished ? Map.of() : Map.of(Selection.OVER, 190), Sport.BASKETBALL, 155, ""));
+                        false, finished ? Map.of() : Map.of(Selection.OVER, at.isAfter(T0) ? accepted : 190), Sport.BASKETBALL, 155, ""));
             }
         };
         BettingService betting = new BettingService(feed, new InMemoryBetStore(clock, Duration.ofHours(1), 1), clock);
-        betting.place("u", UUID.randomUUID().toString(), "0-1", Selection.OVER, 190, 10);
+        betting.place("u", UUID.randomUUID().toString(), "0-1", Selection.OVER, 190, 10, true);
         now[0] = T0.plusSeconds(120);
         return betting.bets("u").getFirst().status();
     }
@@ -60,5 +65,11 @@ class LineSettlementTest {
     void aTotalIsSettledOnTheLineStruckWithTheBet() {
         assertEquals(Bet.Status.WON, over(80, 76));
         assertEquals(Bet.Status.LOST, over(78, 76));
+    }
+
+    @Test
+    void aHigherPriceTakenOnTheWayLeavesTheLineAlone() {
+        assertEquals(Bet.Status.WON, over(80, 76, 210));
+        assertEquals(Bet.Status.LOST, over(78, 76, 210));
     }
 }

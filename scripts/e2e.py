@@ -214,12 +214,12 @@ def visit(node):
     return page, next(c for c in issued if c.startswith("bf_id=")).split(";")[0], reply
 
 
-def api(node, path, cookie=None, body=None, origin=None, method=None):
+def api(node, path, cookie=None, body=None, origin=None, method=None, content=None):
     """A call of the JSON API: status, headers and the decoded answer."""
     headers = {"Cookie": cookie} if cookie else {}
     data = None
     if body is not None or method == "POST":
-        headers["Content-Type"] = "application/json"
+        headers["Content-Type"] = content or "application/json"
         data = (body if isinstance(body, str) else json.dumps({} if body is None else body)).encode()
         if origin != "":
             headers["Origin"] = origin or base(node)
@@ -289,10 +289,19 @@ def api_checks():
     assert status == 200 and mine == {"balance": 1000, "bets": []}, (status, mine)
     personal(headers)
     for origin in ("http://evil.example", ""):
-        assert api(B, "wallet", player, method="POST", origin=origin)[0] == 403, "cross-site: %r" % origin
+        status, headers, answer = api(B, "wallet", player, method="POST", origin=origin)
+        assert status == 403 and t("error.page") in answer, "cross-site: %r %s %s" % (origin, status, answer)
+        personal(headers)
         assert api(B, "bets", player, {}, origin=origin)[0] == 403, "cross-site: %r" % origin
-    for body in ("nonsense", "[]", {"picks": 1}, "x" * 5000):
+    for body in ("nonsense", "[]", {"picks": 1}, "x" * 5000, '{"key":' + "[" * 3000,
+                 '{"key": "k", "picks": [], "stake": 1e99999999999}'):
         assert api(B, "bets", player, body)[0] == 400, body
+    # Whatever goes wrong the answer is JSON, and the same on every runtime.
+    for path, method, content, expected in (("nothing", "GET", None, 404), ("bets", "GET", None, 405),
+                                            ("bets", "POST", "text/plain", 415)):
+        status, headers, answer = api(B, path, player, method=method, content=content)
+        assert status == expected and answer == {"message": t("api.badRequest")}, (path, status, answer)
+        personal(headers)
     for _ in range(10):
         offer = stable_offers(fetch(B)[0])[0]
         key = str(uuid.uuid4())

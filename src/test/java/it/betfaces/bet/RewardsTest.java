@@ -100,6 +100,29 @@ class RewardsTest {
     }
 
     @Test
+    void anEarlierDayCannotReopenTheDailyBonus() {
+        assertEquals(BetStore.Grant.GRANTED, store.grant("u", "daily:2026-01-02", 50));
+        assertEquals(BetStore.Grant.ALREADY, store.grant("u", "daily:2026-01-01", 50));
+        assertEquals(BetStore.Grant.ALREADY, store.grant("u", "daily:2026-01-02", 50));
+        assertEquals(1_050, store.balance("u"));
+    }
+
+    @Test
+    void aPrizeIsStillDueWhenTheHistoryHasForgottenTheWin() {
+        betting.place("u", "00000000-0000-4000-8000-000000000001", "0-1", Selection.HOME, 200, 10);
+        clock.now = T0.plusSeconds(120);
+        assertEquals(1, betting.bets("u").size());
+        for (int i = 0; i <= InMemoryBetStore.MAX_HISTORY; i++) {
+            Bet lost = new Bet("lost" + i, "0-1", "a - b", Selection.AWAY, 200, 1, T0, Bet.Status.ACCEPTED);
+            assertEquals(BetStore.Placement.PLACED, store.place("u", lost));
+            betting.bets("u");
+        }
+        assertEquals(0, betting.bets("u").stream().filter(bet -> bet.status() == Bet.Status.WON).count());
+        assertEquals(Rewards.Result.GRANTED, claim("u", Rewards.Kind.PRIZE, Rewards.FIRST_WIN));
+        assertEquals(Rewards.Result.NOT_ELIGIBLE, claim("u", Rewards.Kind.PRIZE, Rewards.ACCUMULATOR_WIN));
+    }
+
+    @Test
     void newPlayersBeyondTheLimitAreTurnedAway() {
         for (int i = 0; i < 3; i++) {
             assertEquals(Rewards.Result.GRANTED, claim("u" + i, Rewards.Kind.WELCOME, ""));

@@ -34,9 +34,13 @@ public interface BetStore {
     /**
      * Credits the wallet once for this claim, in one step: replays and concurrent requests find it
      * claimed. A claim written {@code group:value} takes the place of the earlier ones of its group,
-     * so that a daily bonus cannot make the account grow without end.
+     * so that a daily bonus cannot make the account grow without end; one that sorts before the claim
+     * its group already has counts as claimed, or two days could take turns around midnight.
      */
     Grant grant(String user, String claim, long amount);
+
+    /** Whether the user ever won a bet, or an accumulator: remembered when the bet itself is forgotten. */
+    boolean hasWon(String user, boolean accumulator);
 
     /** What the user has claimed. */
     Set<String> claims(String user);
