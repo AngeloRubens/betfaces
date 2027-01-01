@@ -240,6 +240,14 @@ def stale(slot):
               " && [...row.querySelectorAll('button.price')].every(b => b.disabled)" % (ROW % slot))
 
 
+def eventually(holds, what):
+    """Waits through a closed market for what is expected of the slip."""
+    try:
+        WebDriverWait(driver, 20).until(lambda d: holds())
+    except TimeoutException:
+        raise AssertionError("%s: %r %r" % (what, text("#notice"), value("slip:legs")))
+
+
 def blocked():
     return js("return document.getElementById('slip:place').classList.contains('blocked')")
 
@@ -593,7 +601,8 @@ def slip_features():
     settle()
 
     agreed_at(99999)
-    assert t("slip.changed").split(":")[0] in text("#notice") and blocked(), "a lower price went unnoticed"
+    says = lambda key: t(key).split(":")[0] in text("#notice")
+    eventually(lambda: says("slip.changed") and blocked(), "a lower price went unnoticed")
     driver.find_element(By.ID, "player").screenshot("slip.png")
     js("""window.sent = 0;
           const send = XMLHttpRequest.prototype.send;
@@ -608,14 +617,10 @@ def slip_features():
     settle()
     assert odds() < 99999, "the new price was not accepted"
     agreed_at(1)  # no price is lower
-    assert t("slip.changed").split(":")[0] in text("#notice") and blocked(), "a higher price went unnoticed: %r" % js(
-        """return [document.getElementById('notice').innerText, document.getElementById('slip:higher_input').checked,
-                  localStorage.getItem('betfaces.higher'), sessionStorage.getItem('betfaces.slip'),
-                  document.getElementById('slip:legs').value, window.wire.sent.filter(d => d.includes('"slip"')).slice(-3)]""")
+    eventually(lambda: says("slip.changed") and blocked(), "a higher price went unnoticed")
     js("document.getElementById('slip:higher_input').click()")
     settle()
-    assert odds() > 1 and not blocked(), "the better price was not taken"
-    assert t("slip.up").split(":")[0] in text("#notice"), text("#notice")
+    eventually(lambda: odds() > 1 and not blocked() and says("slip.up"), "the better price was not taken")
     before = (value("slip:key"), js("return document.querySelector('.pick span').textContent").rsplit(" a ", 1)[0])
     reload()
     settle()
@@ -705,6 +710,8 @@ ANSWERS = """
     window.attempts = 0;
     XMLHttpRequest.prototype.send = function () {
         window.attempts++;
+        window.bodies = (window.bodies || []).concat([[Math.round(performance.now()),
+            decodeURIComponent(String(arguments[0])).split('&').filter(p => /faces[.]source|behavior|partial[.]ajax/.test(p))]]);
         if (arguments[0] !== undefined && window.answers === 'never') { return; }
         if (window.answers === 'fail') { const me = this; setTimeout(() => me.onerror && me.onerror(), 10); return; }
         return window.sendBefore.apply(this, arguments);
@@ -724,7 +731,7 @@ def wallet_survives_trouble():
     js("window.answers = 'fail'")
     js(SHOW)
     time.sleep(1)
-    assert js("return window.attempts") == 1, js("return window.attempts")
+    assert js("return window.attempts") == 1, js("return [window.attempts, window.bodies, document.hidden]")
     WebDriverWait(driver, 8).until(lambda d: js("return window.attempts") == 2)  # no open bet, and yet it asks again
     assert js("return !!document.getElementById('board')"), "a failed request takes the player away from the board"
     js("window.answers = ''")
