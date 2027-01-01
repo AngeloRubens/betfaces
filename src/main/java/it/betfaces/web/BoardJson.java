@@ -1,4 +1,4 @@
-package it.betfaces.web.socket;
+package it.betfaces.web;
 
 import java.util.List;
 
@@ -8,7 +8,6 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
 import it.betfaces.domain.feed.Match;
-import it.betfaces.web.Texts;
 
 /** Wire format of the live board: the whole of it for the API, matches and messages for the channels. */
 public final class BoardJson {
@@ -26,13 +25,13 @@ public final class BoardJson {
     private static final List<String> MOVING = List.of("clock", "detail", "score", "finished", "suspended", "odds");
 
     /** A match as last computed: its members, to tell what moved, and the whole of it written out. */
-    record Written(JsonObject members, String whole) {
+    public record Written(JsonObject members, String whole) {
 
         /**
          * What a client that holds {@code before} needs: nothing (null), the members that moved, or the
          * whole match if another one has taken the slot.
          */
-        String since(Written before) {
+        public String since(Written before) {
             if (before == null || !before.members.get("id").equals(members.get("id"))) {
                 return whole;
             }
@@ -50,13 +49,13 @@ public final class BoardJson {
         }
     }
 
-    static Written write(Match match) {
+    public static Written write(Match match) {
         JsonObject members = object(match).build();
         return new Written(members, members.toString());
     }
 
     /** A message around matches already written; {@code full} when it holds all a client asked for. */
-    static String message(long seq, boolean full, List<String> matches, String slip) {
+    public static String message(long seq, boolean full, List<String> matches, String slip) {
         return "{\"seq\":" + seq + ",\"full\":" + full + ",\"matches\":[" + String.join(",", matches) + "]"
                 + (slip == null ? "" : ",\"slip\":" + slip) + "}";
     }

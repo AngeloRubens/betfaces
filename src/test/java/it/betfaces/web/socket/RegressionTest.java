@@ -32,6 +32,7 @@ import jakarta.websocket.Session;
 
 import org.junit.jupiter.api.Test;
 
+import it.betfaces.web.BoardJson;
 import it.betfaces.domain.betting.Bet;
 import it.betfaces.application.port.BetStore;
 import it.betfaces.application.BettingService;

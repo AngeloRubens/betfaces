@@ -17,7 +17,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import it.betfaces.application.BettingFacade;
-import it.betfaces.web.socket.BoardJson;
+import it.betfaces.web.BoardJson;
 import it.betfaces.application.Claim;
 import it.betfaces.application.ClaimResult;
 import it.betfaces.web.security.IdentityFilter;

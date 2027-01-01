@@ -24,6 +24,7 @@ import jakarta.inject.Inject;
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.Session;
 
+import it.betfaces.web.BoardJson;
 import it.betfaces.application.BettingFacade;
 import it.betfaces.domain.feed.Match;
 import it.betfaces.application.port.OddsFeed;
