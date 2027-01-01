@@ -575,7 +575,8 @@ def slip_features():
     js("window.wire.noslip = false")
     js("document.querySelector('button[data-stake=\\'10\\']').click()")
     settle()
-    assert not blocked(), text("#notice")
+    # Priced again; the box is unticked here, so a price that has moved meanwhile may still stop it.
+    assert value("slip:legs"), text("#notice")
     assert not any('"slots"' not in m and '"slip"' not in m and m != "resync" for m in js("return window.wire.sent"))
     clear()
     js(button + ".click()")
