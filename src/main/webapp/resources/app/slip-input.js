@@ -1,5 +1,5 @@
 /* What the player does to the slip. */
-import {field, limit, text} from "bf/page";
+import {SEND_GAP, field, text} from "bf/page";
 import {agree, choose, preferHigher, remove, staked, toggle} from "bf/slip-state";
 import {current, line} from "bf/slip-sync";
 import {name} from "bf/slip-view";
@@ -33,7 +33,7 @@ export function start() {
     field("board").addEventListener("click", priceClicked);
     const form = field("slip");
     form.addEventListener("click", formClicked);
-    ["input", "keyup", "change"].forEach(type => form.addEventListener(type, () => staked(Number(limit("send-gap-millis")))));
+    ["input", "keyup", "change"].forEach(type => form.addEventListener(type, () => staked(SEND_GAP)));
     $(document).on("change", "[id='slip:higher_input']", function () {
         preferHigher(this.checked);
     });

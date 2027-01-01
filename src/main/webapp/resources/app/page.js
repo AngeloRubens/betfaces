@@ -15,6 +15,9 @@ export function limit(name) {
     return field("limits").getAttribute("data-" + name);
 }
 
+/** The least the page lets pass between two things it says on the socket: the server closes on a flood. */
+export const SEND_GAP = Number(limit("send-gap-millis"));
+
 export function price(hundredths) {
     return hundredths ? (hundredths / 100).toFixed(2) : text("board-closed");
 }

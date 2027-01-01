@@ -111,7 +111,8 @@ export function preferHigher(wanted) {
 /** Only what the server accepts: anything else would have it close the connection, again and again. */
 function valid(old) {
     return old && typeof old.key === "string" && Array.isArray(old.picks) && old.picks.length > 0
-        && old.picks.length <= MAX_PICKS && old.picks.every(pick => pick
+        && old.picks.length <= MAX_PICKS && new Set(old.picks.map(pick => pick && pick.matchId)).size === old.picks.length
+        && old.picks.every(pick => pick && typeof pick.matchId === "string" && typeof pick.selection === "string"
             && MATCH_ID.test(pick.matchId) && SELECTION.test(pick.selection)
             && Number.isInteger(pick.agreed) && pick.agreed >= 0 && pick.agreed <= MAX_NUMBER);
 }

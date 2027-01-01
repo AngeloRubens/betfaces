@@ -16,15 +16,16 @@ import it.betfaces.domain.feed.Selection;
  */
 public final class Texts {
 
-    private static final String BUNDLE = "it.betfaces.messages";
+    /** Found once: the quotes of every slip take their words from it each second. */
+    private static final ResourceBundle WORDS = ResourceBundle.getBundle("it.betfaces.messages", Locale.ITALIAN,
+            Texts.class.getClassLoader());
 
     private Texts() {
     }
 
     /** The text of a key with {@code {0}}, {@code {1}} replaced, as the page's script does it. */
     public static String get(String key, Object... values) {
-        String text = ResourceBundle.getBundle(BUNDLE, Locale.ITALIAN,
-                Thread.currentThread().getContextClassLoader()).getString(key);
+        String text = WORDS.getString(key);
         for (int i = 0; i < values.length; i++) {
             text = text.replace("{" + i + "}", String.valueOf(values[i]));
         }
@@ -64,6 +65,7 @@ public final class Texts {
 
     /** Odds are kept in hundredths. */
     public static String price(long hundredths) {
-        return String.format(Locale.ROOT, "%.2f", hundredths / 100.0);
+        long rest = hundredths % 100; // by hand: a format is dear for every line of every slip
+        return hundredths / 100 + (rest < 10 ? ".0" : ".") + rest;
     }
 }

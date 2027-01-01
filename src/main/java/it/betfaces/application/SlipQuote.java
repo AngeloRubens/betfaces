@@ -9,9 +9,11 @@ import it.betfaces.domain.betting.Pick;
  * What a slip is worth now.
  *
  * @param total the odds of all the lines together, in hundredths
- * @param payout what it would pay; 0 without a stake
+ * @param payout what it would pay; 0 without a stake that may be placed
+ * @param stakeable whether the stake is one a bet may be placed with
  */
-public record SlipQuote(List<Line> lines, long total, long payout) implements Serializable {
+public record SlipQuote(List<Line> lines, long total, long payout, boolean stakeable)
+        implements Serializable {
 
     public enum State {
         OK,

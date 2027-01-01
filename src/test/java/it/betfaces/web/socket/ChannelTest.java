@@ -25,6 +25,9 @@ import jakarta.websocket.Session;
 
 import org.junit.jupiter.api.Test;
 
+import it.betfaces.application.BettingService;
+import it.betfaces.application.Outcome;
+import it.betfaces.web.Texts;
 import it.betfaces.web.Protocol;
 import it.betfaces.application.BettingFacadeImpl;
 import it.betfaces.domain.feed.Match;
@@ -428,6 +431,38 @@ class ChannelTest {
     void theLargestNumberAClientMayWriteFillsItsDigits() {
         // The messages are checked by how many digits a number has.
         assertTrue(String.valueOf(Protocol.MAX_NUMBER).matches("9+"), "not all nines: " + Protocol.MAX_NUMBER);
+    }
+
+
+    @Test
+    void aSlipAtPricesNoMatchHasIsAnsweredAndDoesNotSilenceItsClient() throws Exception {
+        put(0, 1, 200);
+        Client client = join("0");
+        String picks = java.util.stream.IntStream.range(0, 8)
+                .mapToObj(slot -> "{\"match\":\"" + slot + "-9\",\"selection\":\"HOME\",\"agreed\":999999}")
+                .collect(java.util.stream.Collectors.joining(","));
+        broadcaster.subscribe(client.session, "{\"slip\":{\"rev\":1,\"higher\":true,\"stake\":10,\"picks\":[" + picks + "]}}");
+        assertTrue(client.received.stream().anyMatch(message -> message.containsKey("slip")), "the slip is not answered");
+        int before = client.received.size();
+        tick();
+        assertEquals(before + 1, client.received.size(), "the client hears nothing any more");
+    }
+    @Test
+    void aStakeNoBetMayHaveBlocksTheSlipAndSaysWhy() throws Exception {
+        put(0, 1, 200);
+        Client client = join("0");
+        String why = Texts.of(Outcome.BAD_STAKE);
+        int revision = 0;
+        for (long stake : new long[] {0, BettingService.MAX_STAKE + 1, 1, BettingService.MAX_STAKE}) {
+            broadcaster.subscribe(client.session, "{\"slip\":{\"rev\":" + ++revision + ",\"higher\":true,\"stake\":" + stake
+                    + ",\"picks\":[{\"match\":\"0-1\",\"selection\":\"HOME\",\"agreed\":200}]}}");
+            var said = client.received.get(client.received.size() - 1).getJsonObject("slip");
+            assertEquals(revision, said.getInt("rev"));
+            boolean refused = stake < 1 || stake > BettingService.MAX_STAKE;
+            assertEquals(refused, said.getBoolean("blocked"), "stake " + stake);
+            assertEquals(refused, said.getString("notes").contains(why), said.getString("notes"));
+            assertEquals(refused, said.getString("win").isEmpty(), "what stake " + stake + " would win");
+        }
     }
 
 }

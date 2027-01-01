@@ -1,12 +1,15 @@
 /* Says to the server what is on the slip, and keeps what it answers. */
+import {SEND_GAP} from "bf/page";
 import {fresh, send} from "bf/socket";
 import {MAX_NUMBER, higher, outcome, outcomeOf, picks, stake, version} from "bf/slip-state";
 
 let quote = null; // what the server last said, on this connection
 let sending = null;
+let told = 0;
 
 export function tell() {
     clearTimeout(sending);
+    told = performance.now();
     send(JSON.stringify({slip: {
         rev: version(),
         higher: higher(),
@@ -15,10 +18,10 @@ export function tell() {
     }}));
 }
 
-/** Typing is sent when it pauses. */
+/** Typing is sent when it pauses; a choice at once, unless the last was told a moment ago. */
 export function tellAfter(wait) {
     clearTimeout(sending);
-    sending = setTimeout(tell, wait);
+    sending = setTimeout(tell, Math.max(wait, told + SEND_GAP - performance.now()));
 }
 
 export function receive(said) {

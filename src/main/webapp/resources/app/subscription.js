@@ -1,5 +1,5 @@
 /* Which matches to receive: those of the rows on screen or near it. */
-import {limit} from "bf/page";
+import {SEND_GAP, limit} from "bf/page";
 import {send} from "bf/socket";
 
 const MAX_SLOTS = Number(limit("max-slots")); // the server refuses a longer list
@@ -52,7 +52,7 @@ export function observe(changed, dropped) {
         seen = true;
         // A moment later: scrolling changes the set many times in a row.
         if (sending === null) {
-            sending = setTimeout(ask, Number(limit("send-gap-millis")), dropped);
+            sending = setTimeout(ask, SEND_GAP, dropped);
         }
         changed();
     }, {rootMargin: "200px"});

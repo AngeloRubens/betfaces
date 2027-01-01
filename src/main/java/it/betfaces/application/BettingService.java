@@ -61,7 +61,7 @@ public final class BettingService {
      * @param takeHigher the player takes a higher price than the one seen, never a lower one
      */
     public Result place(String user, String key, List<Pick> picks, long stake, boolean takeHigher) {
-        if (!isUuid(key) || !isValid(picks) || stake < 1 || stake > MAX_STAKE) {
+        if (!isUuid(key) || !isValid(picks) || !isStake(stake)) {
             return Result.INVALID;
         }
         // A replayed POST must report success even if the odds have moved since.
@@ -103,6 +103,11 @@ public final class BettingService {
     /** Whether a bet asked at {@code seen} may be struck at {@code current}: the one rule for quoting and placing. */
     public static boolean takes(int current, int seen, boolean takeHigher) {
         return current == seen || takeHigher && current > seen;
+    }
+
+    /** What may be staked, on a bet placed or on a slip being looked at. */
+    public static boolean isStake(long stake) {
+        return stake >= 1 && stake <= MAX_STAKE;
     }
 
     /** At least one pick, and not too many. */

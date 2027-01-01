@@ -9,6 +9,7 @@ import jakarta.json.JsonBuilderFactory;
 import jakarta.json.JsonArrayBuilder;
 
 import it.betfaces.domain.betting.Bet;
+import it.betfaces.application.Outcome;
 import it.betfaces.application.SlipQuote;
 import it.betfaces.web.Texts;
 
@@ -41,6 +42,10 @@ final class SlipJson {
             if (note != null) {
                 notes.add(quote.lines().size() > 1 ? name + ": " + note : note);
             }
+        }
+        if (!quote.lines().isEmpty() && !quote.stakeable()) {
+            blocked = true; // the words with which the bet itself would be refused
+            notes.add(Texts.of(Outcome.BAD_STAKE));
         }
         String total = quote.lines().size() > 1
                 ? Texts.get("slip.accumulator", quote.lines().size(), Texts.price(quote.total())) : "";

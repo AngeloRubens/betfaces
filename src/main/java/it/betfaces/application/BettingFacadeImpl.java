@@ -56,7 +56,7 @@ public class BettingFacadeImpl implements BettingFacade {
         if (request.picks().isEmpty()) {
             return new PlaceResult(Outcome.NO_PICK, request.key());
         }
-        if (request.stake() < 1 || request.stake() > BettingService.MAX_STAKE) {
+        if (!BettingService.isStake(request.stake())) {
             return new PlaceResult(Outcome.BAD_STAKE, request.key());
         }
         Outcome outcome = switch (betting.place(player, request.key(), request.picks(), request.stake(),
@@ -80,8 +80,9 @@ public class BettingFacadeImpl implements BettingFacade {
                         slip.takeHigher()))
                 .toList();
         List<Integer> prices = lines.stream().map(SlipQuote.Line::odds).toList();
+        boolean stakeable = BettingService.isStake(slip.stake());
         return new SlipQuote(lines, Bet.total(prices),
-                lines.isEmpty() || slip.stake() < 1 ? 0 : Bet.payout(prices, slip.stake()));
+                lines.isEmpty() || !stakeable ? 0 : Bet.payout(prices, slip.stake()), stakeable);
     }
 
     private static SlipQuote.Line line(Pick pick, Match match, boolean takeHigher) {

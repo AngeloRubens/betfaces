@@ -10,6 +10,7 @@ import time
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -573,6 +574,10 @@ def slip_features():
     driver.execute_script("arguments[0].select()", field)
     field.send_keys("1000")
     assert js("return JSON.parse(sessionStorage.getItem('betfaces.slip')).stake") == 1000, "1,000 was read as 1"
+    driver.execute_script("arguments[0].select()", field)
+    field.send_keys(Keys.BACKSPACE)  # nothing staked: nothing to bet
+    eventually(lambda: t("outcome.BAD_STAKE", 500) in text("#notice") and blocked(), "an empty stake can be bet")
+    assert js("return betfacesReady()") is False and not text("#win"), text("#win")
     js("document.querySelector('button[data-stake=\\'50\\']').click()")
     settle()
     legs, win = js("return [document.getElementById('slip:legs').value, document.getElementById('win').innerText]")
@@ -686,7 +691,7 @@ def blocked_storage():
 
 def first_visit():
     """Until the first answer has brought an identity, a bet would go to a player who is then lost."""
-    driver.delete_all_cookies()
+    new_player()
     # The first call is held back, longer than a click takes.
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
         const send = XMLHttpRequest.prototype.send;
@@ -721,9 +726,17 @@ HIDE = """Object.defineProperty(document, 'hidden', {configurable: true, get: ()
 SHOW = "delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));"
 
 
+def new_player():
+    """Forgets who is playing. Cookies are deleted for the page shown, and a new tab shows none."""
+    driver.get("http://localhost:8080/")
+    loaded()
+    driver.delete_all_cookies()
+    assert not driver.get_cookies(), driver.get_cookies()
+
+
 def wallet_survives_trouble():
     """A server that fails or hangs is asked again, one request at a time, and the wallet then comes."""
-    driver.delete_all_cookies()  # a new player: a bet of an earlier check would have its own timer asking
+    new_player()  # a bet of an earlier check would have its own timer asking
     driver.get("http://localhost:8080/")
     loaded()
     js(ANSWERS)
@@ -860,13 +873,35 @@ def stored_rubbish():
     loaded()
     good = {"matchId": "0-1", "selection": "HOME", "agreed": 200}
     for picks in ([dict(good, matchId="x")], [dict(good, selection="NONE")], [dict(good, agreed=1000000)],
-                  [dict(good, matchId="%d-1" % slot) for slot in range(9)]):
+                  [dict(good, matchId="%d-1" % slot) for slot in range(9)],
+                  [good, dict(good, selection="AWAY")], [dict(good, matchId=["0-1"])]):
         js("sessionStorage.setItem('betfaces.slip', arguments[0])",
            json.dumps({"key": "k", "stake": 10, "picks": picks}))
         reload()
         time.sleep(3)  # a refused connection would have been opened again by now
         assert text("#slipText") == t("slip.empty") and js("return window.wire.made.length") == 1 and live(), \
             (picks[0], text("#slipText"), js("return window.wire.made.length"))
+    # Prices no match has, and yet a slip the server must answer: a silent one would be given up again and again.
+    js("sessionStorage.setItem('betfaces.slip', arguments[0])", json.dumps(
+        {"key": "k", "stake": 10, "picks": [dict(good, matchId="%d-1" % slot, agreed=999999) for slot in range(8)]}))
+    reload()
+    settle()
+    clear()
+
+
+def held_key():
+    """Enter held down on a price clicks it some thirty times a second: the server must not take it for a flood."""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": WIRE})
+    driver.get("http://localhost:8080/")
+    loaded()
+    js("""const button = document.querySelector('#board tbody button.price:not([disabled])');
+          window.clicks = 0;
+          const timer = setInterval(() => { button.click(); if (++window.clicks >= 91) { clearInterval(timer); } }, 33);""")
+    WebDriverWait(driver, 20).until(lambda d: js("return window.clicks") >= 91)
+    time.sleep(1)
+    assert js("return window.wire.made.length") == 1, "the connection was closed for too many changes"
+    settle()
+
 
 try:
     driver.get("http://localhost:8080/")
@@ -946,6 +981,8 @@ try:
     limits_follow_java()
     driver.switch_to.new_window("tab")
     stored_rubbish()
+    driver.switch_to.new_window("tab")
+    held_key()
     driver.switch_to.new_window("tab")
     wallet_without_timers()
     driver.switch_to.new_window("tab")

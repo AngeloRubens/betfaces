@@ -30,7 +30,7 @@ jobs:
         run: |
           ulimit -n 65536
           scripts/${{ matrix.runtime }}.sh setup
-          JDK_JAVA_OPTIONS=-Xmx1g scripts/${{ matrix.runtime }}.sh start
+          BETFACES_HEAP=1g JDK_JAVA_OPTIONS=-Xmx1g scripts/${{ matrix.runtime }}.sh start
       - name: Load
         run: |
           ulimit -n 65536

@@ -40,7 +40,7 @@ class ArchitectureTest {
             "application", Pattern.compile("\\b(jakarta\\.(faces|servlet|websocket|ws|json)|org\\.(omnifaces|primefaces))\\."),
             "infrastructure", Pattern.compile("\\b(jakarta\\.(faces|servlet|websocket|ws|json)|org\\.(omnifaces|primefaces))\\."));
 
-    private static final Pattern OURS = Pattern.compile("\\bit\\.betfaces\\.([a-z.]+\\.[A-Z]\\w*)");
+    private static final Pattern OURS = Pattern.compile("\\bit\\.betfaces\\.([a-z.]+\\.(?:[A-Z]\\w*|\\*))");
 
     @Test
     void dependenciesPointInward() throws IOException {

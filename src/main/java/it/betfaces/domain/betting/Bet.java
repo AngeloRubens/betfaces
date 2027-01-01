@@ -52,9 +52,10 @@ public record Bet(String key, List<Leg> legs, long stake, Instant acceptAt, Stat
         return legs.stream().map(Leg::odds).toList();
     }
 
-    /** The odds of several prices together, in hundredths, rounded down. */
+    /** The odds of several prices together, in hundredths, rounded down; capped, since a client may ask about any price. */
     public static long total(List<Integer> prices) {
-        return product(prices).divide(BigInteger.valueOf(100).pow(Math.max(0, prices.size() - 1))).longValueExact();
+        return product(prices).divide(BigInteger.valueOf(100).pow(Math.max(0, prices.size() - 1)))
+                .min(BigInteger.valueOf(Long.MAX_VALUE)).longValueExact();
     }
 
     /** What a stake at these prices pays, capped at {@link #MAX_PAYOUT}. */
