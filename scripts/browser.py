@@ -581,6 +581,12 @@ def slip_features():
     settle()
     # Priced again; the box is unticked here, so a price that has moved meanwhile may still stop it.
     assert value("slip:legs"), text("#notice")
+    # What the server said on a connection that is gone is no longer its word, though the slip is the same.
+    made = js("window.wire.noslip = true; return window.wire.made.length")
+    js("window.wire.last.close()")
+    WebDriverWait(driver, 15).until(lambda d: js("return window.wire.made.length") > made and live())
+    assert js("return betfacesReady()") is False and value("slip:legs") == "", "a quote of a lost connection can be bet"
+    js("window.wire.noslip = false")
     assert not any('"slots"' not in m and '"slip"' not in m and m != "resync" for m in js("return window.wire.sent"))
     clear()
     js(button + ".click()")
