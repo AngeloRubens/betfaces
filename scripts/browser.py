@@ -185,13 +185,13 @@ def layout():
         assert shown == [name], shown
     buttons[0].click()
     assert js(visible) == leagues, "not every sport came back"
-    assert js("return new Set([...document.querySelectorAll('#drawer .p-tabs-header')]"
-              ".map(h => h.getBoundingClientRect().top)).size") == 1, "the tabs of the side wrap"
-    assert js("const tabs = document.querySelector('#drawer .p-tabs-nav').parentElement;"
-              "return [tabs, tabs.firstElementChild].every(e => e.scrollWidth <= e.clientWidth + 1)"), \
-        "the tabs of the side do not fit"
-    navigation_is_whole()
     driver.save_screenshot("desktop.png")
+    sizes = js("""return [...document.querySelectorAll('#drawer, #drawer .p-sidebar-content, #drawer .p-tabs, '
+        + '#drawer .p-tabs-nav, #drawer .p-tabs-header, #drawer .p-tabs-panels')].map(e => [e.className.split(' ')[0]
+        || e.id, e.offsetTop, e.clientWidth, e.scrollWidth, getComputedStyle(e).paddingLeft])""")
+    assert len({s[1] for s in sizes if s[0] == "p-tabs-header"}) == 1, "the tabs of the side wrap: %s" % sizes
+    assert all(s[3] <= s[2] + 1 for s in sizes if s[2]), "the side does not fit its column: %s" % sizes
+    navigation_is_whole()
     driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride",
                            {"width": 360, "height": 800, "deviceScaleFactor": 1, "mobile": True})
     time.sleep(1)
