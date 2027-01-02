@@ -201,7 +201,9 @@ def promotions():
     driver.find_element(By.CSS_SELECTOR, "[id='promo:redeem']").click()
     WebDriverWait(driver, 10).until(lambda d: balance() == before + 25)
     assert t("outcome.GRANTED_AMOUNT", 25) in text("[id=messages]"), text("[id=messages]")
-    js("document.getElementById('promo:redeem').click()")  # the first answer's message is still pushing it down
+    # Not aimed at: the first answer's message is still pushing it down. Nor before it is a button again.
+    WebDriverWait(driver, 10).until(lambda d: js("return !document.getElementById('promo:redeem').disabled"))
+    js("document.getElementById('promo:redeem').click()")
     WebDriverWait(driver, 10).until(lambda d: t("outcome.ALREADY_CLAIMED") in text("[id=messages]"))
     assert balance() == before + 25, "a coupon was given twice"
     welcome = driver.find_element(By.CSS_SELECTOR, "[id='promo:welcome']")
