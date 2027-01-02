@@ -896,7 +896,8 @@ def stored_rubbish():
            json.dumps({"key": "k", "stake": 10, "picks": picks}))
         reload()
         time.sleep(3)  # a refused connection would have been opened again by now
-        assert text("#slipText") == t("slip.empty") and js("return window.wire.made.length") == 1 and live(), \
+        WebDriverWait(driver, 5).until(lambda d: live())  # a row that has just changed is not, for a moment
+        assert text("#slipText") == t("slip.empty") and js("return window.wire.made.length") == 1, \
             (picks[0], text("#slipText"), js("return window.wire.made.length"))
     # Prices no match has, and yet a slip the server must answer: a silent one would be given up again and again.
     js("sessionStorage.setItem('betfaces.slip', arguments[0])", json.dumps(
