@@ -30,8 +30,13 @@ def main():
     reply, cookies = e2e.wallet(EDGE, None, page)
     player = next(c for c in cookies if c.startswith("bf_id=")).split(";")[0]
     assert e2e.t("wallet.title", 1000) in reply, reply[:2000]
-    bet = e2e.slip(page, e2e.stable_offers(page)[0])
-    assert e2e.t("outcome.PLACED") in e2e.fetch(EDGE, player, bet)[0]
+    for _ in range(5):  # a goal or a market closing during the delay refuses a bet, as it should
+        bet = e2e.slip(page, e2e.stable_offers(e2e.fetch(EDGE, None)[0])[0])
+        answer = e2e.fetch(EDGE, player, bet)[0]
+        if e2e.t("outcome.PLACED") in answer:
+            break
+        time.sleep(6)  # for the next copy of the page
+    assert e2e.t("outcome.PLACED") in answer, answer[:2000]
 
     time.sleep(17)  # past s-maxage and Varnish grace, so that the player with a bet fills the next copy
     _, first = get(player)
