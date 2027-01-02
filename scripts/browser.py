@@ -135,6 +135,22 @@ def rows_stacked():
     assert not wrong, "teams not stacked beside their crests: %s" % wrong[:3]
 
 
+def navigation_is_whole():
+    """Each label inside its own item, the badge not cut off, and the theme button over neither menu nor balance."""
+    spilt = js("""return [...document.querySelectorAll('#nav .p-tabmenuitem')].filter(item => {
+        const box = item.getBoundingClientRect(), label = item.querySelector('.p-menuitem-text').getBoundingClientRect();
+        return label.left < box.left - 1 || label.right > box.right + 1;
+    }).map(item => item.textContent.trim())""")
+    assert not spilt, "labels spill out of their item: %s" % spilt
+    assert js("""const badge = document.querySelector('#nav .nav-slip .p-badge').getBoundingClientRect();
+        const menu = document.querySelector('#nav .p-tabmenu-nav').getBoundingClientRect();
+        return badge.top >= menu.top - 1 && badge.right <= menu.right + 1"""), "the count of the slip is cut off"
+    covered = js("""const button = document.querySelector('.p-themeconfigurator-toggle').getBoundingClientRect();
+        return ['#chip', '#nav'].filter(s => { const b = document.querySelector(s).getBoundingClientRect();
+            return b.left < button.right && button.left < b.right && b.top < button.bottom && button.top < b.bottom; })""")
+    assert not covered, "the theme button covers %s" % covered
+
+
 def layout():
     """Sports on the left, events in the middle, slip on the right; on a phone, one column that fits."""
     box = lambda selector: js("return document.querySelector(arguments[0]).getBoundingClientRect().toJSON()", selector)
@@ -165,6 +181,9 @@ def layout():
         assert shown == [name], shown
     buttons[0].click()
     assert js(visible) == leagues, "not every sport came back"
+    assert js("return new Set([...document.querySelectorAll('#drawer .p-tabs-header')]"
+              ".map(h => h.getBoundingClientRect().top)).size") == 1, "the tabs of the side wrap"
+    navigation_is_whole()
     driver.save_screenshot("desktop.png")
     driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride",
                            {"width": 360, "height": 800, "deviceScaleFactor": 1, "mobile": True})
@@ -174,6 +193,10 @@ def layout():
         .filter(e => e.getBoundingClientRect().right > 361 && getComputedStyle(e).position !== 'absolute')
         .map(e => e.tagName + '.' + e.className).slice(0, 5)""")
     assert js("return document.documentElement.scrollWidth") <= 360 and not wide, "wider than the phone: %s" % wide
+    navigation_is_whole()
+    cut = js("""return [...document.querySelectorAll('.sports > div')].filter(b =>
+        b.scrollWidth > b.clientWidth || b.getBoundingClientRect().right > 360).map(b => b.textContent.trim())""")
+    assert not cut, "sports cut off on the phone: %s" % cut
     driver.save_screenshot("phone.png")
     small = js("""return [...document.querySelectorAll('#board button.price:not([disabled]), #nav a')]
         .map(b => b.getBoundingClientRect().height).filter(h => h < 44)""")
