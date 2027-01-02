@@ -145,6 +145,10 @@ def navigation_is_whole():
     assert js("""const badge = document.querySelector('#nav .nav-slip .p-badge').getBoundingClientRect();
         const menu = document.querySelector('#nav .p-tabmenu-nav').getBoundingClientRect();
         return badge.top >= menu.top - 1 && badge.right <= menu.right + 1"""), "the count of the slip is cut off"
+    faint = js("""const header = getComputedStyle(document.querySelector('.brand')).color;
+        return [...document.querySelectorAll('#nav a')].filter(a => getComputedStyle(a).color !== header)
+            .map(a => a.textContent.trim())""")
+    assert not faint, "menu entries not in the colour of the header: %s" % faint
     covered = js("""const button = document.querySelector('.p-themeconfigurator-toggle').getBoundingClientRect();
         return ['#chip', '#nav'].filter(s => { const b = document.querySelector(s).getBoundingClientRect();
             return b.left < button.right && button.left < b.right && b.top < button.bottom && button.top < b.bottom; })""")
@@ -183,6 +187,9 @@ def layout():
     assert js(visible) == leagues, "not every sport came back"
     assert js("return new Set([...document.querySelectorAll('#drawer .p-tabs-header')]"
               ".map(h => h.getBoundingClientRect().top)).size") == 1, "the tabs of the side wrap"
+    assert js("const tabs = document.querySelector('#drawer .p-tabs-nav').parentElement;"
+              "return [tabs, tabs.firstElementChild].every(e => e.scrollWidth <= e.clientWidth + 1)"), \
+        "the tabs of the side do not fit"
     navigation_is_whole()
     driver.save_screenshot("desktop.png")
     driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride",

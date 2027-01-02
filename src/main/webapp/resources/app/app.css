@@ -22,7 +22,7 @@ body {
 .brand svg { width: 2rem; height: 2rem; }
 /* The menu keeps the room PrimeFaces makes above its items for a badge; it marks no item as current, as
    the slip, the bets and the bonuses open beside the page and not instead of it. */
-#nav.p-tabmenu, #nav .p-tabmenu-nav { background: transparent; border: 0; }
+#nav.p-tabmenu, #nav .p-tabmenu-nav { background: transparent; border: 0; color: inherit; }
 #nav .p-tabmenu-nav { display: flex; list-style: none; }
 #nav .p-tabmenu-nav::before { content: none; }
 #nav .p-tabmenuitem { border: 0; background: transparent; color: inherit; }
@@ -60,9 +60,8 @@ tr[data-finished="true"] .price.p-button { min-height: 0; }
 }
 #drawer > .p-sidebar-close { display: none; }
 #drawer .p-tabs-panel { padding-inline: 0; }
-#drawer .p-tabs-header { min-height: 2.75rem; white-space: nowrap; }
+#drawer .p-tabs-header { min-height: 2.75rem; padding-inline: .5rem; font-size: .9rem; white-space: nowrap; }
 #drawer .p-tabs-nav { flex-wrap: nowrap; }
-#drawer .p-tabs-header a { padding-inline: .5rem; font-size: .9rem; }
 .demo {
     margin: 0;
     padding: .35rem 1rem;
