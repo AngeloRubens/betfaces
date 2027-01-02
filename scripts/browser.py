@@ -214,6 +214,10 @@ def layout():
     WebDriverWait(driver, 5).until(lambda d: box("#slipPanel")["left"] >= 0 and box("#slipPanel")["right"] <= 361
                                    and box("#slipPanel")["bottom"] <= box("#nav")["top"])
     assert js("return getComputedStyle(document.getElementById('drawer')).visibility") == "visible"
+    assert js("""const badge = document.querySelector('#nav .nav-slip .p-badge').getBoundingClientRect();
+        const entry = document.querySelector('#nav .nav-slip').getBoundingClientRect();
+        return badge.top >= document.getElementById('drawer').getBoundingClientRect().bottom - 1
+            && badge.left >= entry.left && badge.right <= entry.right"""), "the count of the slip is not within its entry"
     driver.save_screenshot("phone-slip.png")
     js("document.querySelector('#nav .p-tabmenuitem a').click()")  # back to the board
     assert not js("return PF('drawer').isVisible()"), "the drawer stays over the board"

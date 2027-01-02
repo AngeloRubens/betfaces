@@ -193,6 +193,8 @@ tr.stale .price { opacity: .6; }
         background: var(--p-betfaces-header-background); color: var(--p-betfaces-header-color);
     }
     #nav .p-tabmenu-nav { justify-content: space-around; }
+    /* Inside its own entry: above the bar it would go under the open drawer. */
+    #nav .p-overlay-badge .p-badge { top: .25rem; inset-inline-end: .75rem; transform: none; }
     #nav .p-tabmenuitem { flex: 1 1 0; min-width: 0; }
     #nav .p-menuitem-link { flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.5rem; padding: 0; font-size: .72rem; white-space: normal; text-align: center; }
     .top .p-toolbar-group-right { gap: 0; }
