@@ -22,6 +22,19 @@ solo con una POST, anche se si clicca due volte. Stanno nel `BetStore`: valgono 
 ore di inattività l'account può essere dimenticato, insieme a ciò che aveva ritirato. Cancellando il
 cookie si diventa un giocatore nuovo.
 
+## La pagina
+
+In alto un `p:toolbar` con marchio, menu (`p:tabMenu`, col numero di scelte sulla schedina) e saldo; sul
+telefono il menu sta in basso. Schedina, giocate e bonus sono le tre schede (`p:tabView`) di un `p:sidebar`:
+su schermo largo una colonna accanto agli eventi, sul telefono un cassetto sopra di essi. Sopra il
+tabellone un invito ai bonus e una partita in evidenza; le partite già finite sono in fondo alla loro
+tabella, attenuate (quelle che finiscono a pagina aperta restano dove sono fino al ricaricamento).
+Svuotare la schedina chiede conferma (`p:confirmDialog`), durante l'invio di una giocata la schedina è
+coperta da `p:blockUI`: nessuno dei due fa richieste in più.
+
+`scripts/weight.py` misura nel browser i byte di una prima visita e salva le schermate, chiare e scure,
+da schermo largo e da telefono; la CI lo esegue sui tre runtime.
+
 ## Davanti a un CDN
 Gli stemmi arrivano da jsDelivr (`CDNResourceHandler` di OmniFaces), che serve questo repository al tag
 indicato in `web.xml`: dopo aver modificato uno stemma serve un tag nuovo. Il browser di chi visita
